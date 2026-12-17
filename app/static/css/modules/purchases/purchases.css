@@ -1,6 +1,6 @@
 .purchase-form { max-width: var(--form-width-wide); }
 .purchase-lines { display: grid; gap: 8px; }
-.purchase-line { display: grid; grid-template-columns: minmax(190px, 1.5fr) minmax(105px, .7fr) minmax(135px, .9fr) minmax(100px, .65fr) repeat(3, minmax(110px, .75fr)) auto; align-items: start; gap: 8px; }
+.purchase-line { display: grid; grid-template-columns: minmax(190px, 1.5fr) minmax(140px, .9fr) minmax(105px, .7fr) minmax(135px, .9fr) minmax(100px, .65fr) repeat(3, minmax(110px, .75fr)) auto; align-items: start; gap: 8px; }
 .purchase-line select, .purchase-line input { height: var(--control-height); width: 100%; min-width: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
 .purchase-line-field { min-width: 0; }
 .purchase-line-field label { display: grid; gap: 4px; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }

@@ -10,7 +10,7 @@ from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.branches.models import Warehouse
 from app.modules.products.barcode_service import bars_for_text, ensure_product_barcode
-from app.modules.products.models import Product, ProductUnit
+from app.modules.products.models import Product, ProductBarcode, ProductUnit
 from app.modules.purchases.models import (
     GoodsReceiving,
     GoodsReceivingLine,
@@ -51,6 +51,7 @@ def line_arrays():
     unit_ids = request.form.getlist("unit_ids")
     unit_codes = request.form.getlist("unit_codes")
     carton_piece_counts = request.form.getlist("carton_piece_counts")
+    product_barcodes = request.form.getlist("product_barcodes")
     quantities = request.form.getlist("quantities")
     costs = request.form.getlist("unit_costs")
     sale_prices = request.form.getlist("sale_prices")
@@ -69,6 +70,7 @@ def line_arrays():
             "product_name": product_name,
             "unit_id": int(unit_ids[index]) if index < len(unit_ids) and unit_ids[index] else None,
             "unit_code": unit_codes[index] if index < len(unit_codes) else "",
+            "barcode": product_barcodes[index].strip() if index < len(product_barcodes) else "",
             "carton_piece_count": parse_decimal(carton_piece_counts[index] if index < len(carton_piece_counts) else "0"),
             "quantity": parse_decimal(quantities[index] if index < len(quantities) else "0"),
             "unit_cost": parse_decimal(costs[index] if index < len(costs) else "0"),
@@ -91,8 +93,48 @@ def purchase_unit(code, name):
     return unit
 
 
+def validate_purchase_barcode(barcode):
+    if not barcode:
+        return
+    if len(barcode) != 13 or not barcode.isascii() or not barcode.isdigit():
+        raise PurchaseError("باركود الصنف يجب أن يتكون من 13 رقمًا")
+    checksum = sum(
+        int(digit) * (1 if index % 2 == 0 else 3)
+        for index, digit in enumerate(barcode[:12])
+    )
+    if (10 - checksum % 10) % 10 != int(barcode[-1]):
+        raise PurchaseError("رقم التحقق في باركود الصنف غير صحيح")
+
+
+def register_purchase_barcode(product, unit_id, barcode):
+    if not barcode:
+        ensure_product_barcode(product, unit_id)
+        return
+
+    existing = ProductBarcode.query.filter_by(barcode=barcode).first()
+    if existing is not None:
+        if existing.product_id == product.id and existing.unit_id == unit_id:
+            existing.is_active = True
+            return
+        raise PurchaseError("باركود الصنف مستخدم بالفعل لمنتج آخر أو وحدة أخرى")
+
+    is_primary = ProductBarcode.query.filter_by(
+        product_id=product.id,
+        is_primary=True,
+    ).first() is None
+    db.session.add(ProductBarcode(
+        product_id=product.id,
+        unit_id=unit_id,
+        barcode=barcode,
+        is_primary=is_primary,
+        is_active=True,
+    ))
+
+
 def resolve_purchase_product(line):
     product_name = " ".join(line["product_name"].split())
+    barcode = line.get("barcode", "").strip()
+    validate_purchase_barcode(barcode)
     if line["sale_price_invalid"]:
         raise PurchaseError("سعر البيع غير صحيح")
     if line["minimum_stock_invalid"]:
@@ -157,7 +199,7 @@ def resolve_purchase_product(line):
             ))
         line["unit_id"] = selected_unit.id
         line["product_id"] = product.id
-        ensure_product_barcode(product, selected_unit.id)
+        register_purchase_barcode(product, selected_unit.id, barcode)
         return product
 
     product_unit = None
@@ -201,7 +243,7 @@ def resolve_purchase_product(line):
         product.sale_price = line["sale_price"]
     if line["minimum_stock"] is not None:
         product.minimum_stock = line["minimum_stock"]
-    ensure_product_barcode(product, product_unit.unit_id)
+    register_purchase_barcode(product, product_unit.unit_id, barcode)
     return product
 
 

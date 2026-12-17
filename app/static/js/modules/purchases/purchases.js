@@ -116,6 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const createLine = () => {
         const row = template.content.firstElementChild.cloneNode(true);
         const input = row.querySelector(".purchase-product-name");
+        const barcodeInput = row.querySelector(".purchase-product-barcode");
         const results = row.querySelector(".purchase-product-results");
         const unitSelect = row.querySelector(".purchase-unit-select");
         row.searchGeneration = 0;
@@ -151,6 +152,12 @@ document.addEventListener("DOMContentLoaded", () => {
             if (event.key === "Enter" && !results.hidden) {
                 event.preventDefault();
                 results.querySelector(".purchase-product-option")?.click();
+            }
+        });
+        barcodeInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                setFeedback(row, "سيتم ربط الباركود بالمنتج عند حفظ الفاتورة.");
             }
         });
         input.addEventListener("blur", () => {
