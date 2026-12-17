@@ -1,4 +1,4 @@
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
@@ -10,10 +10,24 @@ auth_bp = Blueprint("auth", __name__, url_prefix="")
 
 
 def is_safe_redirect(target):
-    if not target:
+    if (
+        not target
+        or target != target.strip()
+        or target.startswith("//")
+        or "\\" in target
+        or any(ord(char) < 32 for char in target)
+    ):
         return False
-    host_url = urljoin(request.host_url, "/")
-    return urlparse(urljoin(host_url, target)).netloc == urlparse(host_url).netloc
+
+    try:
+        destination = urlsplit(target)
+        if destination.scheme or destination.netloc or not destination.path.startswith("/"):
+            return False
+    except ValueError:
+        return False
+
+    script_root = request.script_root.rstrip("/")
+    return not script_root or destination.path == script_root or destination.path.startswith(f"{script_root}/")
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -34,6 +48,8 @@ def login():
         AuthenticationService.create_session(user, remember)
         next_url = request.form.get("next") or request.args.get("next")
         if is_safe_redirect(next_url):
+            if urlsplit(next_url).path.rstrip("/") == request.script_root.rstrip("/"):
+                return redirect(url_for("dashboard.index"))
             return redirect(next_url)
         return redirect(url_for("dashboard.index"))
 

@@ -41,14 +41,14 @@
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="login-notice {{ category }}">{{ message }}</div>
             {% endfor %}
-            <form class="login-form" method="post">
+            <form class="login-form" method="post" action="{{ url_for('auth.login') }}">
                 <div class="login-form-heading">
                     <span class="form-heading-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg></span>
                     <p>مرحبًا بعودتك</p>
                     <h1 id="login-heading">تسجيل الدخول</h1>
                     <span class="login-form-hint">أدخل بيانات حسابك للوصول إلى مساحة عملك.</span>
                 </div>
-                <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+                <input type="hidden" name="next" value="{{ request.form.get('next', request.args.get('next', '')) }}">
                 <div class="login-field">
                     <label for="username">اسم المستخدم</label>
                     <input id="username" name="username" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم">

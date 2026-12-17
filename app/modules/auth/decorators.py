@@ -44,4 +44,4 @@ def branch_required(view):
 
 def request_full_path():
     from flask import request
-    return request.full_path if request.query_string else request.path
+    return f"{request.script_root}{request.full_path}" if request.query_string else f"{request.script_root}{request.path}"

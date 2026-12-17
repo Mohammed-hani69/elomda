@@ -4,6 +4,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask, request, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import db, migrate
 from app.numbers import format_number
@@ -16,6 +17,11 @@ def create_app(config_object=None):
         app.config.from_object("app.config.Config")
     else:
         app.config.from_object(config_object)
+
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_prefix=app.config.get("PROXY_FIX_X_PREFIX", 0),
+    )
 
     app.jinja_env.filters["number"] = format_number
     app.jinja_env.finalize = format_number
