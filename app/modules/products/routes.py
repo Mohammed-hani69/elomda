@@ -1,0 +1,136 @@
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from sqlalchemy import func
+
+from app.extensions import db
+from app.modules.auth.decorators import permission_required
+from app.modules.products.barcode_service import bars_for_text
+from app.modules.products.models import Brand, Product, ProductBarcode
+from app.modules.products.services import ProductService
+from app.modules.purchases.models import PurchaseInvoiceItem, PurchaseOrderItem
+
+
+products_bp = Blueprint("products", __name__, url_prefix="/products")
+
+@products_bp.route("", methods=["GET"])
+@permission_required("products.view")
+def index():
+    query = Product.query
+    search = request.args.get("q", "").strip()
+
+    if search:
+        like = f"%{search}%"
+        query = query.outerjoin(ProductBarcode).filter(
+            db.or_(
+                Product.code.ilike(like),
+                Product.name.ilike(like),
+                ProductBarcode.barcode.ilike(like),
+            )
+        ).distinct()
+
+    products = query.order_by(Product.name.asc()).all()
+    purchase_data = product_purchase_data(products)
+    return render_template("modules/products/index.html", products=products, purchase_data=purchase_data, search=search)
+
+
+def product_purchase_data(products):
+    product_ids = [product.id for product in products]
+    if not product_ids:
+        return {}
+
+    details = {}
+    latest_invoice_item_ids = db.session.query(
+        func.max(PurchaseInvoiceItem.id).label("item_id")
+    ).filter(
+        PurchaseInvoiceItem.product_id.in_(product_ids)
+    ).group_by(PurchaseInvoiceItem.product_id).subquery()
+    invoice_items = PurchaseInvoiceItem.query.join(
+        latest_invoice_item_ids,
+        PurchaseInvoiceItem.id == latest_invoice_item_ids.c.item_id,
+    ).all()
+    for item in invoice_items:
+        details.setdefault(item.product_id, {
+            "unit_name": item.unit.name,
+            "unit_cost": item.unit_cost,
+        })
+
+    missing_ids = [product_id for product_id in product_ids if product_id not in details]
+    if missing_ids:
+        latest_order_item_ids = db.session.query(
+            func.max(PurchaseOrderItem.id).label("item_id")
+        ).filter(
+            PurchaseOrderItem.product_id.in_(missing_ids)
+        ).group_by(PurchaseOrderItem.product_id).subquery()
+        order_items = PurchaseOrderItem.query.join(
+            latest_order_item_ids,
+            PurchaseOrderItem.id == latest_order_item_ids.c.item_id,
+        ).all()
+        for item in order_items:
+            details.setdefault(item.product_id, {
+                "unit_name": item.unit.name,
+                "unit_cost": item.unit_cost,
+            })
+
+    for product in products:
+        if product.id not in details:
+            details[product.id] = {
+                "unit_name": product.base_unit.name,
+                "unit_cost": product.cost_price,
+            }
+    return details
+
+
+@products_bp.route("/new", methods=["GET", "POST"])
+@permission_required("purchases.create")
+def create():
+    flash("إضافة المنتجات تتم من خلال طلب أو فاتورة شراء فقط", "info")
+    return redirect(url_for("purchases.create_order"))
+
+
+@products_bp.route("/<int:product_id>")
+@permission_required("products.view")
+def detail(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        abort(404)
+    purchase_data = product_purchase_data([product])[product.id]
+    return render_template("modules/products/detail.html", product=product, purchase_data=purchase_data)
+
+
+@products_bp.route("/<int:product_id>/edit", methods=["GET", "POST"])
+@permission_required("products.edit")
+def edit(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        abort(404)
+
+    brands = Brand.query.filter_by(is_active=True).order_by(Brand.name.asc()).all()
+
+    if request.method == "POST":
+        try:
+            ProductService.update_product(product, request.form)
+            flash("تم حفظ بيانات المنتج", "success")
+            return redirect(url_for("products.detail", product_id=product.id))
+        except (ValueError, TypeError) as error:
+            flash(str(error), "error")
+
+    return render_template("modules/products/form.html", product=product, brands=brands)
+
+
+@products_bp.route("/<int:product_id>/toggle", methods=["POST"])
+@permission_required("products.delete")
+def toggle(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        abort(404)
+    ProductService.set_active(product, not product.is_active)
+    flash("تم تغيير حالة المنتج", "success")
+    return redirect(url_for("products.detail", product_id=product.id))
+
+
+@products_bp.route("/barcodes/<int:barcode_id>/print")
+@permission_required("products.view")
+def print_barcode(barcode_id):
+    barcode = db.session.get(ProductBarcode, barcode_id)
+    if barcode is None:
+        abort(404)
+    return render_template("modules/products/print_label.html", barcode=barcode, bars=bars_for_text(barcode.barcode))

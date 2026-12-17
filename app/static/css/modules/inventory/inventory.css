@@ -1,0 +1,27 @@
+.inventory-toolbar { display: flex; margin-bottom: 16px; }
+.inventory-toolbar form { display: flex; align-items: end; gap: 8px; }
+.inventory-toolbar label { display: block; margin-bottom: 5px; font-size: 12px; }
+.inventory-toolbar select { height: var(--control-height-compact); min-width: 180px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
+.inventory-form { max-width: var(--form-width); }
+.inventory-line { display: grid; grid-template-columns: minmax(180px,1fr) minmax(180px,1fr) minmax(150px,.6fr); gap: 10px; }
+.inventory-line select, .inventory-line input { height: var(--control-height); width: 100%; min-width: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
+.quantity.available { color: var(--success); font-weight: 700; }
+.movement { display: inline-flex; padding: 4px 8px; border-radius: 12px; font-size: 11px; }
+.movement.in { color: var(--success); background: #ECFDF3; }
+.movement.out { color: var(--danger); background: #FEF2F2; }
+.text-action { border: 0; color: var(--primary); background: transparent; cursor: pointer; }
+.recent-panel { margin-top: 16px; }
+.warehouse-balance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.warehouse-balance-card { display: block; min-width: 0; padding: 18px; color: var(--text-primary); text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.warehouse-balance-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+.warehouse-balance-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.warehouse-balance-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 9px; color: var(--primary); background: var(--primary-soft); font-size: 22px; }
+.warehouse-balance-card h2 { margin: 14px 0 8px; font-size: 17px; }
+.warehouse-balance-card p { margin: 12px 0; color: var(--text-secondary); font-size: 13px; }
+.warehouse-balance-open { color: var(--primary); font-size: 13px; font-weight: 700; }
+.warehouse-balance-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; padding: 16px; }
+.warehouse-balance-summary div { display: grid; gap: 5px; min-width: 0; }
+.warehouse-balance-summary span { color: var(--text-secondary); font-size: 12px; }
+.warehouse-balance-summary strong { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .inventory-toolbar form { width: 100%; flex-direction: column; align-items: stretch; } .inventory-line { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .warehouse-balance-summary { grid-template-columns: 1fr; } }

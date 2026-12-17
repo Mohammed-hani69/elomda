@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}ميزان المراجعة - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/accounting/accounting.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading"><div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>ميزان المراجعة</h1>{{ help_tip('تقرير يلخص أرصدة الحسابات المدينة والدائنة الناتجة عن القيود المعتمدة، ويساعد على مراجعة توازن الحسابات.') }}</div></div></div>
+            <section class="panel trial-panel accounting-table-panel">
+                <div class="accounting-section-heading"><h2>أرصدة الحسابات</h2>{{ help_tip('يعرض التقرير إجمالي الحركة المدينة والدائنة ورصيد كل حساب ضمن البيانات المعتمدة.') }}</div>
+                <div class="table-wrap"><table>
+                    <thead><tr>
+                        <th>الكود {{ help_tip('رمز الحساب في شجرة الحسابات.') }}</th>
+                        <th>الحساب {{ help_tip('اسم الحساب الذي يظهر رصيده في التقرير.') }}</th>
+                        <th>إجمالي مدين {{ help_tip('مجموع القيم المدينة المسجلة على الحساب في القيود المعتمدة.') }}</th>
+                        <th>إجمالي دائن {{ help_tip('مجموع القيم الدائنة المسجلة على الحساب في القيود المعتمدة.') }}</th>
+                        <th>الرصيد {{ help_tip('صافي رصيد الحساب وفق طبيعته المدينة أو الدائنة.') }}</th>
+                    </tr></thead>
+                    <tbody>{% for row in rows %}
+                    <tr><td><span class="tag code-tag">{{ row.account.code }}</span></td><td>{{ row.account.name }}</td><td>{{ row.debit|number }}</td><td>{{ row.credit|number }}</td><td><strong>{{ row.balance|number }}</strong></td></tr>
+                    {% else %}
+                    <tr><td colspan="5"><div class="empty-state">لا توجد حركة محاسبية معتمدة</div></td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

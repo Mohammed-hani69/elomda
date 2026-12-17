@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <title>{{ report_name }}</title>
+    <style>
+        body{font-family:'Segoe UI',Tahoma,sans-serif;margin:24px;color:#111}
+        .print-brand{display:flex;align-items:center;gap:12px}
+        .print-brand img{width:72px;height:72px;object-fit:contain}
+        table{width:100%;border-collapse:collapse;margin-top:16px}
+        th,td{border:1px solid #777;padding:7px;text-align:right}
+        th{background:#eee}
+        @media print{button{display:none}}
+    </style>
+</head>
+<body>
+    <button onclick="window.print()">طباعة / حفظ PDF</button>
+    <header class="print-brand"><img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA"><strong>ELOMDA</strong></header>
+    <h1>{{ report_name }}</h1>
+    <table>
+        <thead><tr>{% for heading in headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+            {% else %}
+            <tr><td colspan="{{ headings|length }}">لا توجد بيانات</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

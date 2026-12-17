@@ -1,0 +1,8 @@
+@page { margin: 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Cairo", Arial, sans-serif; }
+.print-label { width: 70mm; min-height: 35mm; display: grid; place-items: center; align-content: center; gap: 4mm; margin: 0 auto; padding: 4mm; border: 1px dashed #94A3B8; text-align: center; }
+.print-logo { width: 10mm; height: 7mm; object-fit: contain; }
+.print-label strong { max-width: 62mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.print-label span, .print-label code, .print-label small { font-size: 10pt; }
+.barcode-bars { width: 55mm; height: 13mm; background: repeating-linear-gradient(90deg,#111 0 1mm,#fff 1mm 2mm,#111 2mm 3mm,#fff 3mm 4mm); }

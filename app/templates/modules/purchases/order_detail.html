@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل طلب الشراء - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            {% set receipt = namespace(has_remaining=false) %}
+            {% for item in order.items %}
+                {% if item.received_quantity < item.quantity %}
+                    {% set receipt.has_remaining = true %}
+                {% endif %}
+            {% endfor %}
+            <div class="page-heading">
+                <div>
+                    <p class="page-eyebrow">المشتريات / طلب شراء</p>
+                    <h1>{{ order.reference }}</h1>
+                    <span class="order-status {{ 'approved' if order.status == 'approved' else 'draft' }}">{{ {'draft':'مسودة','approved':'معتمد'}.get(order.status, order.status) }}</span>
+                </div>
+                <div class="page-actions order-page-actions">
+                    <a class="secondary-button" href="{{ url_for('purchases.print_order', order_id=order.id) }}">طباعة طلب الشراء</a>
+                    <a class="secondary-button" href="{{ url_for('purchases.orders') }}">العودة للقائمة</a>
+                    {% if order.status == 'draft' and current_user and 'purchases.approve' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('purchases.approve_order', order_id=order.id) }}">
+                        <button class="primary-button" type="submit">اعتماد الطلب وإضافة للمخزن</button>
+                    </form>
+                    {% endif %}
+                    {% if order.status == 'approved' and receipt.has_remaining and current_user and 'purchases.approve' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('purchases.receive_order_remaining', order_id=order.id) }}">
+                        <button class="primary-button" type="submit">ترحيل الكميات المتبقية للمخزن</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% if order.status == 'draft' %}
+            <div class="notice info">عند اعتماد الطلب ستُضاف كمياته مباشرةً إلى {{ order.warehouse.name }}.</div>
+            {% elif receipt.has_remaining %}
+            <div class="notice info">هذا الطلب معتمد، لكن توجد كميات لم تُرحّل إلى المخزن بعد. استخدم زر «ترحيل الكميات المتبقية للمخزن» لإضافتها.</div>
+            {% else %}
+            <div class="notice success">تم ترحيل جميع كميات هذا الطلب إلى {{ order.warehouse.name }}.</div>
+            {% endif %}
+
+            <section class="panel order-detail-panel">
+                <div class="purchase-summary">
+                    <div><span>المورد</span><strong>{{ order.supplier.name }}</strong></div>
+                    <div><span>المخزن المستلم</span><strong>{{ order.warehouse.name }}</strong></div>
+                    <div><span>تاريخ الطلب</span><strong>{{ order.created_at.strftime('%Y-%m-%d') }}</strong></div>
+                    <div class="order-total-card"><span>إجمالي الطلب</span><strong>{{ order.total_amount|number }}</strong></div>
+                </div>
+
+                <div class="order-items-heading">
+                    <div><span class="order-heading-accent"></span><h2>الأصناف المطلوبة</h2></div>
+                    <span>{{ order.items|length }} صنف</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>المنتج</th><th>الوحدة</th><th>الكمية المطلوبة</th><th>المضاف للمخزن</th><th>التكلفة</th><th>الإجمالي</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in order.items %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><strong>{{ item.product.name }}</strong></td>
+                                <td>{{ item.unit.name }}</td>
+                                <td>{{ item.quantity|number }}</td>
+                                <td>{{ item.received_quantity|number }}</td>
+                                <td>{{ item.unit_cost|number }}</td>
+                                <td><strong>{{ item.line_total|number }}</strong></td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7"><div class="empty-state">لا توجد أصناف في طلب الشراء</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="order-grand-total"><span>الإجمالي النهائي</span><strong>{{ order.total_amount|number }}</strong></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}دفتر الأستاذ - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/accounting/accounting.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading"><div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>دفتر الأستاذ</h1>{{ help_tip('تفصيل حركة كل حساب من القيود المعتمدة، مع إظهار المدين والدائن والرصيد الجاري بعد كل حركة.') }}</div></div></div>
+            <form class="panel accounting-filter" method="get">
+                <div class="accounting-filter-field"><div class="accounting-field-label"><label for="ledger-account">الحساب</label>{{ help_tip('اختر حسابًا لعرض حركاته فقط، أو اتركه فارغًا لعرض حركات جميع الحسابات.') }}</div><select id="ledger-account" name="account_id"><option value="">كل الحسابات</option>{% for account in accounts %}<option value="{{ account.id }}" {% if selected_account_id == account.id %}selected{% endif %}>{{ account.code }} - {{ account.name }}</option>{% endfor %}</select></div>
+                <div class="accounting-filter-field"><div class="accounting-field-label"><label for="ledger-date-from">من تاريخ</label>{{ help_tip('بداية الفترة الزمنية التي تريد مراجعة حركاتها.') }}</div><input id="ledger-date-from" name="date_from" type="date"></div>
+                <div class="accounting-filter-field"><div class="accounting-field-label"><label for="ledger-date-to">إلى تاريخ</label>{{ help_tip('نهاية الفترة الزمنية التي تريد مراجعة حركاتها.') }}</div><input id="ledger-date-to" name="date_to" type="date"></div>
+                <div class="accounting-button-help"><button class="secondary-button" type="submit">عرض</button>{{ help_tip('يعرض حركات دفتر الأستاذ وفق الحساب والفترة المحددين.') }}</div>
+            </form>
+            <section class="panel recent-panel accounting-table-panel">
+                <div class="accounting-section-heading"><h2>حركات الحسابات</h2>{{ help_tip('تظهر هنا القيود المعتمدة فقط، مرتبة بالتاريخ مع الرصيد الجاري لكل حركة.') }}</div>
+                <div class="table-wrap"><table>
+                    <thead><tr>
+                        <th>التاريخ {{ help_tip('تاريخ القيد الذي نتجت عنه الحركة.') }}</th>
+                        <th>القيد {{ help_tip('مرجع القيد المحاسبي المرتبط بالحركة.') }}</th>
+                        <th>الحساب {{ help_tip('الحساب الذي أثرت عليه الحركة.') }}</th>
+                        <th>مدين {{ help_tip('القيمة المدينة المسجلة على الحساب في هذا القيد.') }}</th>
+                        <th>دائن {{ help_tip('القيمة الدائنة المسجلة على الحساب في هذا القيد.') }}</th>
+                        <th>الرصيد الجاري {{ help_tip('رصيد الحساب المتراكم بعد احتساب هذه الحركة والحركات السابقة ضمن النتائج.') }}</th>
+                    </tr></thead>
+                    <tbody>{% for row in rows %}
+                    <tr><td>{{ row.line.journal_entry.entry_date.strftime('%Y-%m-%d') }}</td><td>{{ row.line.journal_entry.reference }}</td><td>{{ row.line.account.code }} - {{ row.line.account.name }}</td><td>{{ row.line.debit_amount|number }}</td><td>{{ row.line.credit_amount|number }}</td><td><strong>{{ row.running_balance|number }}</strong></td></tr>
+                    {% else %}
+                    <tr><td colspan="6"><div class="empty-state">لا توجد حركات معتمدة</div></td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

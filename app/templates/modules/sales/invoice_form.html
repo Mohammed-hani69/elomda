@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}إنشاء فاتورة بيع - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/sales/sales.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell invoice-page-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المبيعات</p><h1>إنشاء فاتورة بيع</h1></div>
+                <a class="secondary-button" href="{{ url_for('sales.invoices') }}">العودة للقائمة</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            <div class="notice info">عند حفظ الفاتورة ستُخصم الكميات مباشرةً من المخزن المحدد. يمكنك إلغاء المسودة لإرجاع الكميات.</div>
+            <form class="panel form-panel sales-form" method="post">
+                <section class="form-section">
+                    <h2>بيانات الفاتورة</h2>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="invoice-reference">رقم الفاتورة</label>
+                            <input id="invoice-reference" name="reference" value="{{ invoice_reference }}" readonly required>
+                            <small class="form-help">يُنشأ رقم الفاتورة تلقائيًا عند الحفظ.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="customer-id">العميل</label>
+                            <select id="customer-id" name="customer_id" required>
+                                <option value="">اختر العميل</option>
+                                {% for customer in customers %}<option value="{{ customer.id }}">{{ customer.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="warehouse-id">المخزن</label>
+                            <select id="warehouse-id" name="warehouse_id" required>
+                                <option value="">اختر المخزن</option>
+                                {% for warehouse in warehouses %}<option value="{{ warehouse.id }}">{{ warehouse.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="payment-type">نوع الدفع</label>
+                            <select id="payment-type" name="payment_type" required>
+                                <option value="credit">آجل</option><option value="cash">نقدي</option><option value="partial">جزئي</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="paid-amount">المدفوع</label>
+                            <input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0">
+                        </div>
+                    </div>
+                </section>
+                <section class="form-section">
+                    <h2>الأصناف</h2>
+                    <dialog class="barcode-camera-dialog" id="barcode-camera-dialog" aria-labelledby="barcode-camera-title">
+                        <div class="camera-dialog-header">
+                            <div><h3 id="barcode-camera-title">قراءة الباركود بالكاميرا</h3><p id="camera-status" role="status" aria-live="polite">وجّه الكاميرا إلى باركود المنتج.</p></div>
+                            <button class="camera-close-button" id="close-barcode-camera" type="button" aria-label="إغلاق الكاميرا">×</button>
+                        </div>
+                        <div class="camera-viewfinder">
+                            <video id="barcode-camera-video" autoplay muted playsinline></video>
+                            <span class="camera-scan-frame" aria-hidden="true"></span>
+                        </div>
+                        <p class="camera-help">وجّه الكاميرا إلى الباركود وانتظر قراءته؛ سيُبحث عن المنتج تلقائيًا دون التقاط صورة.</p>
+                    </dialog>
+                    <div class="sales-lines" id="sales-lines"></div>
+                    <template id="sales-line-template">
+                        <div class="sales-line">
+                            <div class="product-search">
+                                <span class="sales-line-label">المنتج أو الباركود</span>
+                                <div class="product-search-controls">
+                                    <input type="hidden" name="product_ids" class="sales-product">
+                                    <input class="sales-product-search" type="search" autocomplete="off" placeholder="ابحث باسم المنتج أو كوده" aria-label="البحث عن المنتج" role="combobox" aria-autocomplete="list" aria-expanded="false">
+                                    <button class="secondary-button camera-open-button" type="button" aria-label="مسح باركود المنتج بالكاميرا" title="مسح الباركود بالكاميرا">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                                    </button>
+                                </div>
+                                <div class="product-search-results" role="listbox" hidden></div>
+                                <span class="barcode-feedback" role="status" aria-live="polite"></span>
+                            </div>
+                            <label class="sales-line-field"><span>وحدة البيع</span><select name="unit_ids" class="sales-unit" aria-label="وحدة البيع" required disabled><option value="">اختر الوحدة</option></select></label>
+                            <label class="sales-line-field"><span>الكمية</span><input name="quantities" type="number" step="0.000001" min="0.000001" placeholder="أدخل الكمية" aria-label="الكمية"></label>
+                            <label class="sales-line-field"><span>سعر الوحدة</span><input name="unit_prices" type="number" step="0.0001" min="0" placeholder="أدخل سعر الوحدة" aria-label="سعر الوحدة"></label>
+                            <label class="sales-line-field"><span>خصم الصنف</span><input name="discounts" type="number" step="0.0001" min="0" value="0" placeholder="قيمة الخصم" aria-label="خصم الصنف"></label>
+                            <label class="sales-line-field"><span>ضريبة الصنف</span><input name="taxes" type="number" step="0.0001" min="0" value="0" placeholder="قيمة الضريبة" aria-label="ضريبة الصنف"></label>
+                            <button class="remove-line-button remove-sales-line" type="button" aria-label="حذف الصنف من الفاتورة" title="حذف الصنف">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                            </button>
+                        </div>
+                    </template>
+                    <button class="secondary-button" id="add-sales-line" type="button">إضافة صنف</button>
+                </section>
+                <section class="form-section">
+                    <h2>الإجماليات</h2>
+                    <div class="form-grid">
+                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
+                    </div>
+                </section>
+                <div class="form-actions">
+                    <button class="primary-button" type="submit">حفظ الفاتورة وخصم الكميات</button>
+                    <a class="secondary-button" href="{{ url_for('sales.invoices') }}">إلغاء</a>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/sales/sales.js') }}" defer></script>
+{% endblock %}

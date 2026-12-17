@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}القيود اليومية - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/accounting/accounting.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading"><div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>القيود اليومية</h1>{{ help_tip('سجل للعمليات المالية اليدوية. يتكون كل قيد من طرف مدين وطرف دائن متساويين، ثم يُعتمد لترحيله إلى الحسابات.') }}</div></div></div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% if current_user and 'accounting.manage' in current_user.permissions %}
+            <form class="panel form-panel journal-form" method="post" action="{{ url_for('accounting.create_journal') }}">
+                <section class="form-section">
+                    <div class="accounting-section-heading"><h2>إنشاء قيد يومي</h2>{{ help_tip('أدخل بيانات القيد ثم حدد الحسابات والمبالغ المدينة والدائنة. يُحفظ القيد كمسودة قبل اعتماده.') }}</div>
+                    <div class="form-grid">
+                        <div class="form-field"><div class="accounting-field-label"><label for="journal-reference">رقم القيد</label>{{ help_tip('مرجع فريد للرجوع إلى القيد وتمييزه في التقارير.') }}</div><input id="journal-reference" name="reference" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="journal-description">البيان</label>{{ help_tip('وصف مختصر يشرح سبب القيد أو العملية المالية المسجلة.') }}</div><input id="journal-description" name="description"></div>
+                    </div>
+                </section>
+                <section class="form-section">
+                    <div class="accounting-section-heading"><h2>أطراف القيد</h2>{{ help_tip('أضف حسابًا ومبلغًا مدينًا أو دائنًا لكل طرف. يجب أن يتساوى مجموع المدين مع مجموع الدائن.') }}</div>
+                    <div class="journal-line-headings">
+                        <span>الحساب {{ help_tip('الحساب الذي ستسجل عليه قيمة هذا الطرف من القيد.') }}</span>
+                        <span>مدين {{ help_tip('المبلغ المدين في هذا الطرف؛ يمثل زيادة الأصول أو المصروفات أو تخفيض الالتزامات.') }}</span>
+                        <span>دائن {{ help_tip('المبلغ الدائن في هذا الطرف؛ يمثل زيادة الالتزامات أو حقوق الملكية أو الإيرادات.') }}</span>
+                    </div>
+                    <div class="journal-lines">
+                        {% for line in range(2) %}
+                        <div class="journal-line">
+                            <select name="account_ids" aria-label="الحساب"><option value="">اختر الحساب</option>{% for account in accounts %}<option value="{{ account.id }}">{{ account.code }} - {{ account.name }}</option>{% endfor %}</select>
+                            <input name="debits" type="number" min="0" step="0.0001" value="0" placeholder="مدين" aria-label="المبلغ المدين">
+                            <input name="credits" type="number" min="0" step="0.0001" value="0" placeholder="دائن" aria-label="المبلغ الدائن">
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">حفظ كمسودة</button>{{ help_tip('يتحقق النظام من توازن القيد ويحفظه بحالة مسودة دون ترحيله حتى يتم اعتماده.') }}</div></div>
+            </form>
+            {% endif %}
+            <section class="panel recent-panel accounting-table-panel">
+                <div class="accounting-section-heading"><h2>القيود المسجلة</h2>{{ help_tip('تعرض القيود الأخيرة وحالتها، مع إتاحة الاعتماد أو إنشاء قيد عكسي حسب الصلاحيات.') }}</div>
+                <div class="table-wrap"><table>
+                    <thead><tr>
+                        <th>المرجع {{ help_tip('رقم القيد الذي يميزه في السجل.') }}</th>
+                        <th>التاريخ {{ help_tip('تاريخ تسجيل القيد في النظام.') }}</th>
+                        <th>المصدر {{ help_tip('نوع العملية أو المصدر الذي أنشأ القيد.') }}</th>
+                        <th>الحالة {{ help_tip('المسودة لم تُرحل بعد؛ والمعتمد تم ترحيله إلى الحسابات.') }}</th>
+                        <th>الإجراء {{ help_tip('الإجراء المتاح وفق حالة القيد وصلاحية المستخدم.') }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for entry in entries %}
+                        <tr>
+                            <td><strong>{{ entry.reference }}</strong></td>
+                            <td>{{ entry.entry_date.strftime('%Y-%m-%d') }}</td>
+                            <td>{{ entry.source_type }}</td>
+                            <td><span class="status {{ 'active' if entry.status == 'approved' else 'inactive' }}">{{ entry.status }}</span></td>
+                            <td class="row-actions">
+                                {% if entry.status == 'draft' and current_user and 'accounting.approve' in current_user.permissions %}
+                                <div class="accounting-button-help"><form method="post" action="{{ url_for('accounting.approve_journal', entry_id=entry.id) }}"><button class="text-action" type="submit">اعتماد</button></form>{{ help_tip('يعتمد القيد ويرحّل أثره إلى الحسابات؛ راجع بياناته قبل الاعتماد.') }}</div>
+                                {% elif entry.status == 'approved' and current_user and 'accounting.approve' in current_user.permissions %}
+                                <div class="accounting-button-help"><form method="post" action="{{ url_for('accounting.reverse_journal', entry_id=entry.id) }}"><input name="reason" value="تصحيح قيد" aria-label="سبب القيد العكسي">{{ help_tip('اكتب سبب عكس القيد ليظهر في سجل التصحيح.') }}<button class="text-action" type="submit">قيد عكسي</button></form>{{ help_tip('ينشئ قيدًا معاكسًا لتصحيح أثر القيد المعتمد مع الاحتفاظ بالسجل المحاسبي.') }}</div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5"><div class="empty-state">لا توجد قيود محاسبية</div></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

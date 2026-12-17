@@ -1,0 +1,6 @@
+{% macro help_tip(text) -%}
+<details class="accounting-help">
+    <summary aria-label="شرح هذا العنصر" title="شرح هذا العنصر">!</summary>
+    <span class="accounting-help-text" role="note">{{ text }}</span>
+</details>
+{%- endmacro %}

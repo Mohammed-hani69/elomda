@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>ملصق {{ barcode.product.name }}</title><link rel="stylesheet" href="{{ url_for('static', filename='css/modules/products/print.css') }}"></head>
+<body>
+<main class="print-label">
+    <img class="print-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
+    <strong>{{ barcode.product.name }}</strong>
+    <span>{{ barcode.product.code }}</span>
+    <svg class="barcode-svg" viewBox="0 0 95 40" role="img" aria-label="باركود {{ barcode.barcode }}" shape-rendering="crispEdges">
+        {% for bit in bars %}
+        {% if bit == '1' %}<rect x="{{ loop.index0 }}" y="0" width="1" height="40" fill="#111"></rect>{% endif %}
+        {% endfor %}
+    </svg>
+    <code>{{ barcode.barcode }}</code>
+    <small>{{ barcode.unit.name }}</small>
+</main>
+<script>window.addEventListener('load', () => window.print());</script>
+</body>
+</html>

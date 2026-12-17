@@ -1,0 +1,73 @@
+:root {
+    --background: #F8F7FC;
+    --surface: #FFFFFF;
+    --primary: #6D28D9;
+    --primary-hover: #5B21B6;
+    --primary-light: #A78BFA;
+    --primary-soft: #F2ECFF;
+    --secondary: #7C3AED;
+    --accent: #F47721;
+    --accent-soft: #FFF1E7;
+    --sidebar: #171426;
+    --text-primary: #252033;
+    --text-secondary: #716C80;
+    --border: #EAE7F0;
+    --success: #16845B;
+    --success-soft: #EAF7F0;
+    --warning: #B76B16;
+    --warning-soft: #FFF5E8;
+    --danger: #C84848;
+    --danger-soft: #FFF0EF;
+    --shadow-sm: 0 1px 3px rgba(37, 32, 51, 0.045);
+    --shadow: 0 5px 18px rgba(37, 32, 51, 0.055);
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 32px;
+    --control-height: 44px;
+    --control-height-compact: 40px;
+    --button-height: 40px;
+    --button-height-compact: 36px;
+    --table-row-height: 44px;
+    --table-header-height: 40px;
+    --font-size-body: 14px;
+    --font-size-caption: 12px;
+    --font-size-heading: 24px;
+    --topbar-height: 64px;
+    --page-width: 1440px;
+    --form-page-width: 1120px;
+    --form-width-compact: 680px;
+    --form-width: 860px;
+    --form-width-wide: 1040px;
+    --modal-width: 480px;
+    --modal-max-height: 88dvh;
+    --icon-size: 18px;
+    --radius-small: 8px;
+    --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html {
+    font-family: "IBM Plex Sans Arabic", "Alexandria", "Segoe UI", Tahoma, sans-serif;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    color: var(--text-primary);
+    background: var(--background);
+    font-family: inherit;
+    -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: .65; }
+:focus-visible { outline: 3px solid rgba(109, 40, 217, .24); outline-offset: 2px; }
+.skip-link { position: fixed; top: -80px; right: 16px; z-index: 200; padding: 10px 14px; border-radius: 7px; color: #fff; background: var(--primary); text-decoration: none; }
+.skip-link:focus { top: 16px; }
+::selection { color: #fff; background: var(--primary); }

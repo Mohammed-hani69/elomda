@@ -1,0 +1,91 @@
+<aside class="sidebar" id="sidebar">
+    {% set endpoint = request.endpoint or '' %}
+    <a href="{{ url_for('dashboard.index') }}" class="sidebar-brand" aria-label="ELOMDA ERP">
+        <img class="brand-mark" src="{{ url_for('static', filename='images/logo.png') }}" alt="">
+        <span class="brand-copy"><strong>ELOMDA</strong><small>ERP</small></span>
+    </a>
+
+        <nav class="sidebar-nav" aria-label="القائمة الرئيسية">
+            <details class="sidebar-group" open>
+                <summary><span>القسم الرئيسي</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <a href="{{ url_for('dashboard.index') }}" class="sidebar-link {% if endpoint.startswith('dashboard.') %}active{% endif %}" title="لوحة التحكم" {% if endpoint.startswith('dashboard.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>لوحة التحكم</span>
+        </a>
+        {% if current_user and ('warehouses.view' in current_user.permissions or 'inventory.view' in current_user.permissions) %}
+        <a href="{{ url_for('warehouses.index') }}" class="sidebar-link {% if endpoint.startswith('warehouses.') or endpoint.startswith('inventory.') %}active{% endif %}" title="المخازن والأرصدة" {% if endpoint.startswith('warehouses.') or endpoint.startswith('inventory.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M5 6v14h14V6M9 10v6M15 10v6"/></svg>
+            <span>المخازن والأرصدة</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'purchases.view' in current_user.permissions %}
+        <a href="{{ url_for('purchases.orders') }}" class="sidebar-link {% if endpoint.startswith('purchases.') %}active{% endif %}" title="المشتريات" {% if endpoint.startswith('purchases.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13v10H3z"/><path d="M16 10h3l2 3v4h-5z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>المشتريات</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'accounting.view' in current_user.permissions %}
+        <a href="{{ url_for('accounting.accounts') }}" class="sidebar-link {% if endpoint.startswith('accounting.') %}active{% endif %}" title="المحاسبة" {% if endpoint.startswith('accounting.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg>
+            <span>المحاسبة</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'treasury.view' in current_user.permissions %}
+        <a href="{{ url_for('treasury.vouchers') }}" class="sidebar-link {% if endpoint.startswith('treasury.') %}active{% endif %}" title="الخزينة والبنوك" {% if endpoint.startswith('treasury.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>الخزينة والبنوك</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'expenses.view' in current_user.permissions %}
+        <a href="{{ url_for('expenses.index') }}" class="sidebar-link {% if endpoint.startswith('expenses.') %}active{% endif %}" title="المصروفات" {% if endpoint.startswith('expenses.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10h8M8 14h5"/></svg>
+            <span>المصروفات</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'sales.view' in current_user.permissions %}
+        <a href="{{ url_for('sales.invoices') }}" class="sidebar-link {% if endpoint.startswith('sales.') and request.endpoint not in ('sales.pricing',) %}active{% endif %}" title="المبيعات" {% if endpoint.startswith('sales.') and request.endpoint not in ('sales.pricing',) %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M3 4h2l2.5 11h10l2-7H7"/></svg>
+            <span>المبيعات</span>
+        </a>
+        {% endif %}
+
+            </details>
+            <details class="sidebar-group" open>
+                <summary><span>العلاقات والتقارير</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        {% if current_user and 'products.view' in current_user.permissions %}
+        <a href="{{ url_for('products.index') }}" class="sidebar-link {% if endpoint.startswith('products.') %}active{% endif %}" title="المنتجات" {% if endpoint.startswith('products.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>
+            <span>المنتجات</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'permissions.manage' in current_user.permissions %}
+        <a href="{{ url_for('settings.index') }}" class="sidebar-link {% if endpoint.startswith('settings.') %}active{% endif %}" title="إعدادات النظام" {% if endpoint.startswith('settings.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6v.2H12v-.2a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1-1.8-1.8.1-.1A1.7 1.7 0 007.6 15a1.7 1.7 0 00-1.6-1H5.8v-2.6H6a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9l-.1-.1L9 6.6l.1.1a1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.6V5h2.6v.4a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.6 1h.2V14h-.2a1.7 1.7 0 00-1.6 1z"/></svg>
+            <span>إعدادات النظام</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'suppliers.view' in current_user.permissions %}
+        <a href="{{ url_for('suppliers.index') }}" class="sidebar-link {% if endpoint.startswith('suppliers.') %}active{% endif %}" title="الموردون" {% if endpoint.startswith('suppliers.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M2 21v-2a6 6 0 0 1 12 0v2M14 15a5 5 0 0 1 8 4v2"/></svg>
+            <span>الموردون</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'customers.view' in current_user.permissions %}
+        <a href="{{ url_for('customers.index') }}" class="sidebar-link {% if endpoint.startswith('customers.') %}active{% endif %}" title="العملاء" {% if endpoint.startswith('customers.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M2 21v-2a6 6 0 0 1 12 0v2M14 15a5 5 0 0 1 8 4v2"/></svg>
+            <span>العملاء</span>
+        </a>
+        {% endif %}
+        {% if current_user and 'accounting.view' in current_user.permissions %}
+        <a href="{{ url_for('reports.report', report_type='sales') }}" class="sidebar-link {% if endpoint.startswith('reports.') %}active{% endif %}" title="التقارير" {% if endpoint.startswith('reports.') %}aria-current="page"{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <span>التقارير</span>
+        </a>
+        {% endif %}
+            </details>
+    </nav>
+    <button class="sidebar-collapse" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="تصغير القائمة" title="تصغير القائمة">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+        <span>تصغير القائمة</span>
+    </button>
+</aside>

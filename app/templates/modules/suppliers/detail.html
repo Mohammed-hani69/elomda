@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}بيانات المورد - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/suppliers/suppliers.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main supplier-profile-main">
+            <div class="page-heading supplier-page-heading">
+                <div>
+                    <p class="page-eyebrow">ملف المورد</p>
+                    <h1>بيانات المورد</h1>
+                </div>
+                <div class="page-actions">
+                    {% if current_user and 'suppliers.edit' in current_user.permissions %}
+                    <a class="secondary-button" href="{{ url_for('suppliers.edit', supplier_id=supplier.id) }}">تعديل البيانات</a>
+                    {% endif %}
+                    {% if current_user and 'suppliers.statement' in current_user.permissions %}
+                    <a class="primary-button" href="{{ url_for('suppliers.statement', supplier_id=supplier.id) }}">كشف الحساب</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <section class="supplier-hero">
+                <div class="supplier-hero-main">
+                    <div class="supplier-avatar">{{ supplier.name[0] }}</div>
+                    <div class="supplier-identity">
+                        <div class="supplier-identity-top">
+                            <span class="supplier-code">{{ supplier.code }}</span>
+                            <span class="supplier-status {{ 'is-active' if supplier.is_active else 'is-inactive' }}">{{ 'مورد نشط' if supplier.is_active else 'مورد معطل' }}</span>
+                        </div>
+                        <h2>{{ supplier.name }}</h2>
+                        <p>{{ supplier.contact_person or 'بيانات المورد والتعاملات التجارية' }}</p>
+                    </div>
+                </div>
+                {% if current_user and 'suppliers.disable' in current_user.permissions %}
+                <form method="post" action="{{ url_for('suppliers.toggle', supplier_id=supplier.id) }}">
+                    <button class="supplier-status-action {{ 'deactivate' if supplier.is_active else 'activate' }}" type="submit">{{ 'تعطيل المورد' if supplier.is_active else 'تفعيل المورد' }}</button>
+                </form>
+                {% endif %}
+                <div class="supplier-hero-decoration" aria-hidden="true"></div>
+            </section>
+
+            <section class="supplier-summary-grid" aria-label="ملخص حساب المورد">
+                <article class="panel supplier-stat supplier-stat-balance">
+                    <span>الرصيد الحالي</span>
+                    <strong>{{ balance|number }}</strong>
+                    <small>صافي الرصيد المستحق للمورد</small>
+                </article>
+                <article class="panel supplier-stat supplier-stat-credit">
+                    <span>حد الائتمان</span>
+                    <strong>{{ supplier.credit_limit|number }}</strong>
+                    <small>الحد الائتماني المسجل</small>
+                </article>
+                <article class="panel supplier-stat supplier-stat-opening">
+                    <span>الرصيد الافتتاحي</span>
+                    <strong>{{ supplier.opening_balance|number }}</strong>
+                    <small>الرصيد عند بدء التعامل</small>
+                </article>
+            </section>
+
+            <section class="panel supplier-information">
+                <div class="supplier-section-heading">
+                    <span class="supplier-section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M4 4h2M18 4h2"/></svg>
+                    </span>
+                    <div><h2>معلومات المورد</h2><p>بيانات التواصل والشروط التجارية</p></div>
+                </div>
+                <div class="supplier-information-grid">
+                    <div class="supplier-info-item"><span>جهة الاتصال</span><strong>{{ supplier.contact_person or '-' }}</strong></div>
+                    <div class="supplier-info-item"><span>الهاتف</span><strong>{{ supplier.phone or '-' }}</strong></div>
+                    <div class="supplier-info-item"><span>الجوال</span><strong>{{ supplier.mobile or '-' }}</strong></div>
+                    <div class="supplier-info-item"><span>البريد الإلكتروني</span><strong>{{ supplier.email or '-' }}</strong></div>
+                    <div class="supplier-info-item"><span>الرقم الضريبي</span><strong>{{ supplier.tax_number or '-' }}</strong></div>
+                    <div class="supplier-info-item"><span>العنوان</span><strong>{{ supplier.address or '-' }}</strong></div>
+                    <div class="supplier-info-item supplier-info-wide"><span>شروط السداد</span><strong>{{ supplier.payment_terms or '-' }}</strong></div>
+                </div>
+            </section>
+
+            <section class="panel supplier-transactions">
+                <div class="supplier-section-heading supplier-transactions-heading">
+                    <span class="supplier-section-icon supplier-ledger-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
+                    </span>
+                    <div><h2>سجل التعاملات</h2><p>المشتريات والمدفوعات المسجلة للمورد</p></div>
+                    {% if current_user and 'suppliers.statement' in current_user.permissions %}
+                    <a class="supplier-ledger-link" href="{{ url_for('suppliers.statement', supplier_id=supplier.id) }}">عرض كشف الحساب <span aria-hidden="true">←</span></a>
+                    {% endif %}
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+                        <tbody>
+                            {% for transaction in transactions %}
+                            <tr>
+                                <td>{{ transaction.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td><span class="supplier-transaction-reference">{{ transaction.reference }}</span></td>
+                                <td>{{ transaction.description or transaction.transaction_type }}</td>
+                                <td>{{ transaction.debit_amount|number }}</td>
+                                <td>{{ transaction.credit_amount|number }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد تعاملات مسجلة</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

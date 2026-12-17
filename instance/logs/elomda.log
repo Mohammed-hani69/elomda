@@ -1,0 +1,507 @@
+2026-12-17 15:07:09,358 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:12,369 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:13,467 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:13,696 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:22,218 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:24,567 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:07:24,849 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:09:33,951 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:09:59,069 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:10:00,627 ERROR app: Exception on /pos/transactions/hold [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 150, in hold_transaction
+    transaction = PosService.held_transaction(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 139, in held_transaction
+    db.session.add(PosTransactionItem(
+                   ^^^^^^^^^^^^^^^^^^
+NameError: name 'PosTransactionItem' is not defined. Did you mean: 'PosTransaction'?
+2026-12-17 15:12:23,516 ERROR app: Exception on /pos/transactions/2/post [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.IntegrityError: UNIQUE constraint failed: sales_invoices.reference
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 211, in post_transaction
+    invoice = PosService.post_transaction(transaction, payment_json, get_current_user().id)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 204, in post_transaction
+    db.session.flush()
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\scoping.py", line 968, in flush
+    return self._proxied.flush(objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4626, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\util\deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4769, in _flush
+    with util.safe_reraise():
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4730, in _flush
+    flush_context.execute()
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\persistence.py", line 1250, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: sales_invoices.reference
+[SQL: INSERT INTO sales_invoices (reference, sales_order_id, customer_id, warehouse_id, status, payment_type, discount_amount, tax_amount, subtotal, total_amount, paid_amount, cost_total, gross_profit, due_date, created_by_id, approved_at, cancelled_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+[parameters: ('POS-HOLD-ECBFA0F7E9', None, 9, 2, 'draft', 'cash', 0.0, 0.0, 532.0, 532.0, 532.0, 0.0, 0.0, None, 1, None, None, '2026-12-17 13:12:23.516411')]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+2026-12-17 15:12:25,012 ERROR app: Exception on /pos/transactions/2/post [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.IntegrityError: UNIQUE constraint failed: sales_invoices.reference
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\routes.py", line 211, in post_transaction
+    invoice = PosService.post_transaction(transaction, payment_json, get_current_user().id)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\pos\services.py", line 204, in post_transaction
+    db.session.flush()
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\scoping.py", line 968, in flush
+    return self._proxied.flush(objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4626, in flush
+    self._flush(objects)
+  File "<sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush>", line 2, in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\util\deprecations.py", line 281, in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4769, in _flush
+    with util.safe_reraise():
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 4730, in _flush
+    flush_context.execute()
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py", line 467, in execute
+    rec.execute(self)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py", line 643, in execute
+    util.preloaded.orm_persistence._save_obj(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\persistence.py", line 92, in _save_obj
+    _emit_insert_statements(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\persistence.py", line 1250, in _emit_insert_statements
+    result = connection.execute(
+             ^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) UNIQUE constraint failed: sales_invoices.reference
+[SQL: INSERT INTO sales_invoices (reference, sales_order_id, customer_id, warehouse_id, status, payment_type, discount_amount, tax_amount, subtotal, total_amount, paid_amount, cost_total, gross_profit, due_date, created_by_id, approved_at, cancelled_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]
+[parameters: ('POS-HOLD-ECBFA0F7E9', None, 9, 2, 'draft', 'cash', 0.0, 0.0, 532.0, 532.0, 532.0, 0.0, 0.0, None, 1, None, None, '2026-12-17 13:12:25.011103')]
+(Background on this error at: https://sqlalche.me/e/21/gkpj)
+2026-12-17 20:03:15,829 ERROR app: Exception on /warehouses [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: stock_balances.reserved_quantity
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\warehouses\routes.py", line 55, in index
+    ).order_by(StockBalance.updated_at.desc()).all()
+                                               ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: stock_balances.reserved_quantity
+[SQL: SELECT stock_balances.id AS stock_balances_id, stock_balances.product_id AS stock_balances_product_id, stock_balances.warehouse_id AS stock_balances_warehouse_id, stock_balances.available_quantity AS stock_balances_available_quantity, stock_balances.reserved_quantity AS stock_balances_reserved_quantity, stock_balances.updated_at AS stock_balances_updated_at 
+FROM stock_balances 
+WHERE stock_balances.warehouse_id = ? ORDER BY stock_balances.updated_at DESC]
+[parameters: (4,)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)

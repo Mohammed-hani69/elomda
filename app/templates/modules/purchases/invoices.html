@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}فواتير المشتريات - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المشتريات</p><h1>فواتير المشتريات</h1></div>
+                {% if current_user and 'purchases.create' in current_user.permissions %}
+                <a class="primary-button" href="{{ url_for('purchases.create_invoice') }}">إنشاء فاتورة</a>
+                {% endif %}
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            <section class="panel management-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>المرجع</th><th>المورد</th><th>النوع</th><th>الإجمالي</th><th>المدفوع</th><th>الحالة</th><th>الإجراءات</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for invoice in invoices %}
+                            <tr>
+                                <td><strong>{{ invoice.reference }}</strong></td>
+                                <td>{{ invoice.supplier.name }}</td>
+                                <td>{{ 'نقدي' if invoice.payment_type == 'cash' else 'آجل' }}</td>
+                                <td>{{ invoice.total_amount|number }}</td>
+                                <td>{{ invoice.paid_amount|number }}</td>
+                                <td><span class="status {{ 'active' if invoice.status in ('approved','paid') else 'inactive' }}">{{ invoice.status }}</span></td>
+                                <td class="row-actions">
+                                    <a class="table-action" href="{{ url_for('purchases.invoice_detail', invoice_id=invoice.id) }}">عرض</a>
+                                    <a class="table-action" href="{{ url_for('purchases.print_invoice_barcodes', invoice_id=invoice.id) }}">طباعة الباركود</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7"><div class="empty-state">لا توجد فواتير مشتريات</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

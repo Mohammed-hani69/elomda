@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}لوحة التحكم - ELOMDA ERP{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div>
+                    <p class="page-eyebrow">نظرة عامة</p>
+                    <h1>أهلاً بيك في العمدة</h1>
+                </div>
+                <a class="primary-button" href="{{ url_for('sales.create_invoice') }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    عملية جديدة
+                </a>
+            </div>
+
+            <section class="stats-grid" aria-label="ملخص النظام">
+                <a class="stat-card-link" href="{{ url_for('sales.invoices') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 4 3 6-7"/></svg></span></div><span class="stat-label">مبيعات اليوم</span><strong class="stat-value">{{ data.sales_today|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('sales.invoices') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg></span></div><span class="stat-label">مبيعات الشهر</span><strong class="stat-value">{{ data.sales_month|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('purchases.invoices') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon sky"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h3l2 3v4h-5z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span></div><span class="stat-label">مشتريات الشهر</span><strong class="stat-value">{{ data.purchases_month|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('inventory.balances') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon indigo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></span></div><span class="stat-label">قيمة المخزون</span><strong class="stat-value">{{ data.stock_value|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('sales.invoices') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M16 8.5c-.8-.8-2-1.2-3.5-1.2-1.8 0-3 .8-3 2s1.2 1.8 3 2.2 3 1 3 2.3-1.2 2.2-3.2 2.2c-1.4 0-2.7-.5-3.5-1.4M12 5.5v13"/></svg></span></div><span class="stat-label">إجمالي المديونيات</span><strong class="stat-value">{{ data.receivables|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('purchases.invoices') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg></span></div><span class="stat-label">مستحقات الموردين</span><strong class="stat-value">{{ data.supplier_due|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('expenses.index') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon sky"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 10h8M8 14h4"/></svg></span></div><span class="stat-label">المصروفات الشهرية</span><strong class="stat-value">{{ data.expenses|number }}</strong></article></a>
+                <a class="stat-card-link" href="{{ url_for('reports.report', report_type='profits') }}"><article class="stat-card"><div class="stat-head"><span class="stat-icon indigo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M14 7h6v6"/></svg></span></div><span class="stat-label">صافي الربح</span><strong class="stat-value">{{ data.net_profit|number }}</strong></article></a>
+            </section>
+
+            <section class="dashboard-panels">
+                <article class="panel sales-panel">
+                    <div class="panel-heading">
+                        <div><h2>المبيعات والمشتريات</h2><p>قارن حركة البيع والشراء يومًا بيوم</p></div>
+                        <form class="chart-period-form" method="get" action="{{ url_for('dashboard.index') }}">
+                            {% if request.args.get('warehouse_id') %}<input type="hidden" name="warehouse_id" value="{{ request.args.get('warehouse_id') }}">{% endif %}
+                            {% if request.args.get('branch_id') %}<input type="hidden" name="branch_id" value="{{ request.args.get('branch_id') }}">{% endif %}
+                            <label class="visually-hidden" for="dashboard-period">الفترة الزمنية للرسم البياني</label>
+                            <select class="filter-button" id="dashboard-period" name="period" onchange="this.form.submit()">
+                                <option value="7d" {% if data.chart_period == '7d' %}selected{% endif %}>آخر 7 أيام</option>
+                                <option value="30d" {% if data.chart_period == '30d' %}selected{% endif %}>آخر 30 يومًا</option>
+                                <option value="month" {% if data.chart_period == 'month' %}selected{% endif %}>هذا الشهر</option>
+                            </select>
+                        </form>
+                    </div>
+                    <div class="chart-summary">
+                        <div><strong>{{ data.chart_sales_total|number }}</strong><span>المبيعات خلال الفترة</span></div>
+                        <div><strong>{{ data.chart_purchases_total|number }}</strong><span>المشتريات خلال الفترة</span></div>
+                    </div>
+                    <div class="chart-legend"><span><i class="sales-legend"></i>المبيعات</span><span><i class="purchases-legend"></i>المشتريات</span></div>
+                    <div class="bar-chart" aria-label="رسم بياني للمبيعات والمشتريات">
+                        <div class="chart-grid"><span></span><span></span><span></span><span></span></div>
+                        <div class="chart-bars" style="--chart-days: {{ data.chart|length }}; --chart-min-width: {{ data.chart|length * 34 }}px">
+                            {% for day in data.chart %}
+                            <div class="chart-day" title="{{ day.date }} | مبيعات: {{ day.sales|number }} | مشتريات: {{ day.purchases|number }}">
+                                <span class="chart-day-bars"><i class="sales-bar" style="height: {{ day.sales_percent }}%"></i><i class="purchases-bar" style="height: {{ day.purchases_percent }}%"></i></span>
+                                <small>{{ day.label }}</small>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel stock-panel">
+                    <div class="panel-heading"><div><h2>أفضل المنتجات</h2><p>الأكثر مبيعًا حسب الكمية</p></div><a class="text-action" href="{{ url_for('reports.report', report_type='products') }}">عرض التقرير</a></div>
+                    <div class="dashboard-list">
+                        {% for product_id, name, quantity, amount in data.best_products %}<a href="{{ url_for('products.detail', product_id=product_id) }}"><span>{{ name }}</span><strong>{{ quantity|number }}</strong></a>{% else %}<div class="empty-state">لا توجد مبيعات مسجلة</div>{% endfor %}
+                    </div>
+                    <div class="low-stock-heading"><h3>مخزون منخفض</h3><a class="text-action" href="{{ url_for('inventory.balances') }}">عرض المخزون</a></div>
+                    <div class="dashboard-list low-stock-list">
+                        {% for balance, product in data.low_stock %}<a href="{{ url_for('inventory.balances', warehouse_id=balance.warehouse_id) }}"><span>{{ product.name }} <small>{{ balance.warehouse.name }}</small></span><strong>{{ balance.available_quantity|number }}</strong></a>{% else %}<div class="empty-state">لا توجد منتجات منخفضة المخزون</div>{% endfor %}
+                    </div>
+                </article>
+            </section>
+
+            <section class="panel recent-panel">
+                <div class="panel-heading">
+                    <div><h2>أحدث فواتير المبيعات</h2><p>آخر فواتير بيع مسجلة في النظام</p></div>
+                    <a class="secondary-button" href="{{ url_for('sales.invoices') }}">عرض الكل</a>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>رقم العملية</th><th>النوع</th><th>الطرف</th><th>الحالة</th><th>القيمة</th><th>التاريخ</th></tr></thead>
+                        <tbody>{% for invoice in data.latest_invoices %}<tr><td><a href="{{ url_for('sales.invoice_detail', invoice_id=invoice.id) }}">{{ invoice.reference }}</a></td><td>فاتورة مبيعات</td><td>{{ invoice.customer.name }}</td><td><span class="status">{{ invoice.status }}</span></td><td>{{ invoice.total_amount|number }}</td><td>{{ invoice.created_at.strftime('%Y-%m-%d') }}</td></tr>{% else %}<tr><td colspan="6"><div class="empty-state">لا توجد فواتير حديثة</div></td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

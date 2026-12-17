@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}تسجيل الدخول - ELOMDA ERP{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth/login.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="login-splash" aria-hidden="true">
+    <div class="splash-logo-wrap">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="">
+    </div>
+    <p>نظامك.. بصورة أوضح</p>
+    <span class="splash-progress"></span>
+</div>
+
+<main class="login-page" id="main-content">
+    <section class="login-panel" aria-labelledby="login-heading">
+        <aside class="login-aside">
+            <a class="login-brand" href="{{ url_for('auth.login') }}" aria-label="ELOMDA ERP">
+                <span class="login-brand-mark">
+                    <img src="{{ url_for('static', filename='images/logo.png') }}" alt="">
+                </span>
+                <span class="login-brand-name"><strong>ELOMDA</strong><small>ERP</small></span>
+            </a>
+            <div class="login-aside-copy">
+                <span class="aside-kicker"><i></i> نظام إدارة مؤسسي متكامل</span>
+                <h2>كل تفاصيل عملك،<br><em>في مكان واحد.</em></h2>
+                <p>من المخزون والمبيعات إلى المشتريات والتقارير؛ نظرة أوضح وقرارات أسرع لإدارة أعمالك.</p>
+            </div>
+            <div class="login-brand-art">
+                <span class="art-glow art-glow-purple"></span>
+                <span class="art-glow art-glow-orange"></span>
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار العمدة لنظم الفنادق والمخازن">
+            </div>
+            <div class="login-aside-footer"><span></span> إدارة متكاملة تبدأ من هنا</div>
+        </aside>
+
+        <div class="login-form-wrap">
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="login-notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            <form class="login-form" method="post">
+                <div class="login-form-heading">
+                    <span class="form-heading-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                    <p>مرحبًا بعودتك</p>
+                    <h1 id="login-heading">تسجيل الدخول</h1>
+                    <span class="login-form-hint">أدخل بيانات حسابك للوصول إلى مساحة عملك.</span>
+                </div>
+                <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+                <div class="login-field">
+                    <label for="username">اسم المستخدم</label>
+                    <input id="username" name="username" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم">
+                </div>
+                <div class="login-field">
+                    <label for="password">كلمة المرور</label>
+                    <input id="password" name="password" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور">
+                </div>
+                <div class="login-options"><label><input type="checkbox" name="remember"> تذكرني</label><a href="#">نسيت كلمة المرور؟</a></div>
+                <button type="submit"><span>تسجيل الدخول</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+                <div class="login-secure-note"><span></span> اتصال آمن لحماية بيانات حسابك</div>
+            </form>
+        </div>
+    </section>
+</main>
+{% endblock %}

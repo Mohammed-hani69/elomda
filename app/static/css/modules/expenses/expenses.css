@@ -1,0 +1,13 @@
+@import url("../accounting/accounting.css");
+
+.dashboard-main.expenses-page-main { max-width: var(--page-width); }
+.expense-form { width: 100%; max-width: none; margin: 0 0 16px; border-color: rgba(109,40,217,.15); background: linear-gradient(145deg, #fff, rgba(109,40,217,.018) 72%, rgba(244,119,33,.025)); }
+.expense-form[hidden] { display: none !important; }
+.expense-list-panel { width: 100%; margin-top: 16px; padding: 20px; }
+.expense-list-panel .table-wrap { border-color: rgba(109,40,217,.13); }
+.expense-list-panel th { color: #5420A8; background: rgba(109,40,217,.07); }
+.expense-list-panel tbody tr:nth-child(even) { background: rgba(109,40,217,.025); }
+
+@media (max-width: 700px) {
+    .expense-list-panel { padding: 14px; }
+}

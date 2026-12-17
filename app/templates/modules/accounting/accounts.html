@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}شجرة الحسابات - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/accounting/accounting.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main accounting-accounts-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>شجرة الحسابات</h1>{{ help_tip('قائمة منظمة بكل الحسابات المالية التي تستخدمها القيود والتقارير لتصنيف الأموال والالتزامات والإيرادات والمصروفات.') }}</div></div>
+                {% if current_user and 'accounting.manage' in current_user.permissions %}
+                <button class="primary-button" id="toggle-account-form" type="button" aria-expanded="false" aria-controls="account-form">إضافة حساب</button>
+                {% endif %}
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% if current_user and 'accounting.manage' in current_user.permissions %}
+            <form class="panel form-panel account-add" id="account-form" method="post" action="{{ url_for('accounting.create_account') }}" hidden>
+                <section class="form-section">
+                    <div class="accounting-section-heading"><h2>إضافة حساب جديد</h2>{{ help_tip('أضف حسابًا إلى دليل الحسابات ليكون متاحًا للاستخدام في القيود المحاسبية.') }}</div>
+                    <div class="form-grid">
+                        <div class="form-field"><div class="accounting-field-label"><label for="account-code">رمز الحساب</label>{{ help_tip('رمز فريد يميز الحساب ويساعد على ترتيب الحسابات والبحث عنها.') }}</div><input id="account-code" name="code" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="account-name">اسم الحساب</label>{{ help_tip('الاسم الواضح الذي سيظهر للحساب في القوائم والقيود والتقارير.') }}</div><input id="account-name" name="name" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="account-type">نوع الحساب</label>{{ help_tip('تصنيف الحساب: الأصول والخصوم وحقوق الملكية والإيرادات أو المصروفات؛ يستخدم في تنظيم التقارير المالية.') }}</div><select id="account-type" name="account_type"><option value="asset">أصول</option><option value="liability">خصوم</option><option value="equity">حقوق ملكية</option><option value="income">إيرادات</option><option value="expense">مصروفات</option></select></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="normal-balance">الرصيد الطبيعي</label>{{ help_tip('الجانب الذي يزيد فيه الحساب عادةً: مدين للأصول والمصروفات، ودائن للخصوم وحقوق الملكية والإيرادات.') }}</div><select id="normal-balance" name="normal_balance"><option value="debit">مدين</option><option value="credit">دائن</option></select></div>
+                    </div>
+                </section>
+                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">إضافة حساب</button>{{ help_tip('يحفظ الحساب الجديد ويضيفه إلى شجرة الحسابات.') }}</div></div>
+            </form>
+            {% endif %}
+            <section class="panel account-tree">
+                <div class="accounting-section-heading"><h2>الحسابات المسجلة</h2>{{ help_tip('تعرض هذه القائمة الحسابات المتاحة وحالتها الحالية.') }}</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr>
+                            <th>الكود {{ help_tip('رمز الحساب الفريد المستخدم للتعريف به.') }}</th>
+                            <th>اسم الحساب {{ help_tip('الاسم الذي يوضح الغرض من الحساب.') }}</th>
+                            <th>النوع {{ help_tip('الفئة المالية التي ينتمي إليها الحساب.') }}</th>
+                            <th>الرصيد الطبيعي {{ help_tip('الجانب المدين أو الدائن الذي يمثل الزيادة المعتادة في الحساب.') }}</th>
+                            <th>الحالة {{ help_tip('توضح ما إذا كان الحساب نشطًا ومتاحًا للاستخدام.') }}</th>
+                        </tr></thead>
+                        <tbody>
+                            {% for account in accounts %}
+                            <tr><td><span class="tag code-tag">{{ account.code }}</span></td><td>{{ account.name }}</td><td>{{ account.account_type }}</td><td>{{ 'مدين' if account.normal_balance == 'debit' else 'دائن' }}</td><td><span class="status {{ 'active' if account.is_active else 'inactive' }}">{{ 'نشط' if account.is_active else 'معطل' }}</span></td></tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد حسابات بعد</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if current_user and 'accounting.manage' in current_user.permissions %}
+<script>
+    const accountFormToggle = document.getElementById("toggle-account-form");
+    const accountForm = document.getElementById("account-form");
+    accountFormToggle.addEventListener("click", () => {
+        const isOpening = accountForm.hidden;
+        accountForm.hidden = !isOpening;
+        accountFormToggle.setAttribute("aria-expanded", String(isOpening));
+        accountFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إضافة حساب";
+        if (isOpening) {
+            document.getElementById("account-code").focus();
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

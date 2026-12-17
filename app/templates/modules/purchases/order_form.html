@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}إنشاء طلب شراء - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المشتريات</p><h1>إنشاء طلب شراء</h1></div>
+                <a class="secondary-button" href="{{ url_for('purchases.orders') }}">العودة للقائمة</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            <form class="panel form-panel purchase-form" method="post">
+                <section class="form-section">
+                    <h2>بيانات الطلب</h2>
+                    <div class="form-grid">
+                        <div class="form-field"><label for="purchase-reference">رقم الطلب</label><input id="purchase-reference" name="reference" value="{{ purchase_reference }}" readonly required><small class="form-help">يُنشأ الرقم تلقائيًا عند الحفظ.</small></div>
+                        <div class="form-field"><label for="supplier-id">المورد</label><select id="supplier-id" name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="warehouse-id">المخزن المستلم</label><select id="warehouse-id" name="warehouse_id" required><option value="">اختر المخزن</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}">{{ warehouse.name }}</option>{% endfor %}</select></div>
+                    </div>
+                </section>
+                <section class="form-section">
+                    <h2>الأصناف</h2>
+                    <div class="purchase-lines" id="purchase-lines"></div>
+                    <template id="purchase-line-template">
+                        <div class="purchase-line">
+                            <div class="purchase-product">
+                                <input type="hidden" name="product_ids" class="purchase-product-id">
+                                <input type="hidden" name="unit_ids" class="purchase-unit-id">
+                                <input type="hidden" name="unit_codes" class="purchase-unit-code">
+                                <input name="product_names" class="purchase-product-name" type="search" autocomplete="off" placeholder="اكتب اسم المنتج" aria-label="اسم المنتج" role="combobox" aria-autocomplete="list" aria-expanded="false" required>
+                                <div class="purchase-product-results" role="listbox" hidden></div>
+                                <span class="purchase-product-feedback" role="status" aria-live="polite"></span>
+                            </div>
+                            <select class="purchase-unit-select" aria-label="وحدة الشراء" required>
+                                <option value="">الوحدة</option>
+                                <option value="PCS">قطعة</option>
+                                <option value="CTN">كرتونة</option>
+                            </select>
+                            <input name="carton_piece_counts" class="carton-piece-count" type="number" step="1" min="1" placeholder="عدد القطع بالكرتونة" aria-label="عدد القطع في الكرتونة" hidden>
+                            <input name="quantities" type="number" step="0.000001" min="0.000001" placeholder="الكمية" aria-label="الكمية" required>
+                            <input name="unit_costs" type="number" step="0.0001" min="0" placeholder="تكلفة الوحدة" aria-label="تكلفة الوحدة" required>
+                            <div class="purchase-line-field"><label>سعر البيع للقطعة<input name="sale_prices" type="number" step="0.0001" min="0" value="0" aria-label="سعر البيع للقطعة"></label></div>
+                            <div class="purchase-line-field"><label>الحد الأدنى للمخزون بالقطعة<input name="minimum_stocks" type="number" step="0.000001" min="0" value="0" aria-label="الحد الأدنى للمخزون بالقطعة"></label></div>
+                            <button class="remove-line-button remove-purchase-line" type="button" aria-label="حذف الصنف" title="حذف الصنف">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                            </button>
+                        </div>
+                    </template>
+                    <button class="secondary-button" id="add-purchase-line" type="button">إضافة صنف</button>
+                </section>
+                <section class="form-section">
+                    <h2>إجماليات مستندية</h2>
+                    <div class="form-grid">
+                        <div class="form-field"><label for="discount-amount">خصم المستند</label><input id="discount-amount" name="discount_amount" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="extra-expenses">مصاريف إضافية</label><input id="extra-expenses" name="extra_expenses" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="tax-amount">ضريبة المستند</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
+                    </div>
+                </section>
+                <div class="form-actions"><button class="primary-button" type="submit">حفظ الطلب</button><a class="secondary-button" href="{{ url_for('purchases.orders') }}">إلغاء</a></div>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/purchases/purchases.js') }}" defer></script>
+{% endblock %}

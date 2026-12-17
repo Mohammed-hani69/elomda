@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}إعدادات النظام - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/settings/settings.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main settings-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">النظام والإدارة</p><h1>إعدادات النظام</h1></div>
+                <a class="secondary-button" href="{{ url_for('settings.audit') }}">سجل العمليات</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+
+            <form class="panel form-panel settings-form" method="post">
+                <section class="form-section">
+                    <div class="settings-section-heading"><h2>بيانات الشركة</h2><p>معلومات المنشأة التي تظهر في المستندات والتقارير.</p></div>
+                    <div class="form-grid">
+                        <div class="form-field"><label>اسم الشركة</label><input name="company_name" value="{{ settings['company_name'].value if settings.get('company_name') else 'ELOMDA' }}"></div>
+                        <div class="form-field"><label>عنوان الشركة</label><input name="company_address" value="{{ settings['company_address'].value if settings.get('company_address') else '' }}"></div>
+                        <div class="form-field"><label>الهاتف</label><input name="company_phone" value="{{ settings['company_phone'].value if settings.get('company_phone') else '' }}"></div>
+                        <div class="form-field"><label>الرقم الضريبي</label><input name="company_tax_number" value="{{ settings['company_tax_number'].value if settings.get('company_tax_number') else '' }}"></div>
+                    </div>
+                </section>
+
+                <section class="form-section">
+                    <div class="settings-section-heading"><h2>الفواتير والترقيم</h2><p>بادئات المستندات وأرقامها والباركود والضريبة والعملة.</p></div>
+                    <div class="form-grid">
+                        <div class="form-field"><label>بادئة الفواتير</label><input name="invoice_prefix" value="{{ settings['invoice_prefix'].value if settings.get('invoice_prefix') else 'INV' }}"></div>
+                        <div class="form-field"><label>رقم الفاتورة التالي</label><input name="invoice_next_number" type="number" min="1" value="{{ settings['invoice_next_number'].value if settings.get('invoice_next_number') else '1' }}"></div>
+                        <div class="form-field"><label>بادئة عرض السعر</label><input name="quotation_prefix" value="{{ settings['quotation_prefix'].value if settings.get('quotation_prefix') else 'QT' }}"></div>
+                        <div class="form-field"><label>بادئة مرتجع البيع</label><input name="sales_return_prefix" value="{{ settings['sales_return_prefix'].value if settings.get('sales_return_prefix') else 'SR' }}"></div>
+                        <div class="form-field"><label>بادئة مرتجع الشراء</label><input name="purchase_return_prefix" value="{{ settings['purchase_return_prefix'].value if settings.get('purchase_return_prefix') else 'PR' }}"></div>
+                        <div class="form-field"><label>بادئة الباركود</label><input name="barcode_prefix" value="{{ settings['barcode_prefix'].value if settings.get('barcode_prefix') else '' }}"></div>
+                        <div class="form-field"><label>أرقام الباركود</label><input name="barcode_digits" type="number" min="8" max="14" value="{{ settings['barcode_digits'].value if settings.get('barcode_digits') else '13' }}"></div>
+                        <div class="form-field"><label>معدل الضريبة</label><input name="tax_rate" type="number" step="0.0001" min="0" value="{{ settings['tax_rate'].value if settings.get('tax_rate') else '0' }}"></div>
+                        <div class="form-field"><label>الضريبة شاملة</label><select name="tax_inclusive"><option value="false">غير شاملة</option><option value="true" {% if settings.get('tax_inclusive') and settings['tax_inclusive'].value == 'true' %}selected{% endif %}>شاملة</option></select></div>
+                        <div class="form-field"><label>رمز العملة</label><input name="currency_code" value="{{ settings['currency_code'].value if settings.get('currency_code') else 'EGP' }}"></div>
+                        <div class="form-field"><label>رمز عرض العملة</label><input name="currency_symbol" value="{{ settings['currency_symbol'].value if settings.get('currency_symbol') else 'ج.م' }}"></div>
+                        <div class="form-field"><label>حد تنبيه المخزون</label><input name="stock_alert_threshold" type="number" step="0.000001" min="0" value="{{ settings['stock_alert_threshold'].value if settings.get('stock_alert_threshold') else '0' }}"></div>
+                    </div>
+                </section>
+                <div class="form-actions"><button class="primary-button" type="submit">حفظ الإعدادات</button></div>
+            </form>
+
+            <div class="settings-support-grid">
+                <form class="panel settings-support-card" method="post" action="{{ url_for('settings.upload_logo') }}" enctype="multipart/form-data">
+                    <div class="settings-section-heading"><h2>شعار الشركة</h2><p>ارفع الشعار المستخدم في مستندات الشركة.</p></div>
+                    <div class="form-field"><label>ملف الشعار</label><input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required></div>
+                    <div class="form-actions"><button class="secondary-button" type="submit">رفع الشعار</button></div>
+                </form>
+                <section class="panel settings-support-card">
+                    <div class="settings-section-heading"><h2>النسخ الاحتياطي</h2><p>إنشاء نسخة من قاعدة البيانات والملفات المرتبطة بالنظام.</p></div>
+                    <form method="post" action="{{ url_for('settings.create_backup') }}"><button class="primary-button" type="submit">إنشاء نسخة احتياطية</button></form>
+                </section>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

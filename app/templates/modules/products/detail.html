@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} - ELOMDA ERP{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/products/products.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">تفاصيل المنتج</p><h1>{{ product.name }}</h1></div>
+                <div class="page-actions">{% if current_user and 'products.edit' in current_user.permissions %}<a class="secondary-button" href="{{ url_for('products.edit', product_id=product.id) }}">تعديل</a>{% endif %}<a class="secondary-button" href="{{ url_for('products.index') }}">العودة للقائمة</a></div>
+            </div>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+
+            <section class="panel product-full-details">
+                <h2>بيانات المنتج</h2>
+                <dl>
+                    <div><dt>اسم المنتج</dt><dd>{{ product.name }}</dd></div>
+                    <div><dt>رمز المنتج</dt><dd>{{ product.code }}</dd></div>
+                    <div><dt>الماركة</dt><dd>{{ product.brand.name if product.brand else '-' }}</dd></div>
+                    <div><dt>الوحدة الأساسية</dt><dd>{{ product.base_unit.name }}</dd></div>
+                    <div><dt>وحدة الشراء</dt><dd>{{ purchase_data.unit_name }}</dd></div>
+                    <div><dt>تكلفة الوحدة الأساسية</dt><dd>{{ product.cost_price|number }}</dd></div>
+                    <div><dt>آخر تكلفة شراء</dt><dd>{{ purchase_data.unit_cost|number }}</dd></div>
+                    <div><dt>سعر البيع</dt><dd>{{ product.sale_price|number }}</dd></div>
+                    <div><dt>الحد الأدنى للمخزون</dt><dd>{{ product.minimum_stock|number }}</dd></div>
+                    <div><dt>ملف الصورة</dt><dd>{{ product.image_filename or '-' }}</dd></div>
+                    <div><dt>الحالة</dt><dd>{{ 'نشط' if product.is_active else 'معطل' }}</dd></div>
+                    <div><dt>الوصف</dt><dd>{{ product.description or '-' }}</dd></div>
+                    <div><dt>تاريخ الإضافة</dt><dd>{{ product.created_at.strftime('%Y-%m-%d %H:%M') }}</dd></div>
+                    <div><dt>آخر تحديث</dt><dd>{{ product.updated_at.strftime('%Y-%m-%d %H:%M') }}</dd></div>
+                </dl>
+            </section>
+            <section class="panel product-full-details">
+                <h2>وحدات المنتج</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>الوحدة</th><th>معامل التحويل</th><th>أساسية</th><th>للشراء</th><th>للبيع</th></tr></thead>
+                        <tbody>
+                            {% for product_unit in product.product_units %}
+                            <tr>
+                                <td>{{ product_unit.unit.name }}</td>
+                                <td>{{ product_unit.conversion_factor|number }}</td>
+                                <td>{{ 'نعم' if product_unit.is_base_unit else 'لا' }}</td>
+                                <td>{{ 'نعم' if product_unit.is_purchase_unit else 'لا' }}</td>
+                                <td>{{ 'نعم' if product_unit.is_sale_unit else 'لا' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد وحدات إضافية مسجلة</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel product-full-details">
+                <h2>الباركود</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>الباركود</th><th>الوحدة</th><th>أساسي</th><th>الحالة</th><th>تاريخ الإضافة</th></tr></thead>
+                        <tbody>
+                            {% for barcode in product.barcodes %}
+                            <tr>
+                                <td>{{ barcode.barcode }}</td>
+                                <td>{{ barcode.unit.name }}</td>
+                                <td>{{ 'نعم' if barcode.is_primary else 'لا' }}</td>
+                                <td>{{ 'نشط' if barcode.is_active else 'معطل' }}</td>
+                                <td>{{ barcode.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد باركودات مسجلة</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% if current_user and 'products.delete' in current_user.permissions %}<form method="post" action="{{ url_for('products.toggle', product_id=product.id) }}"><button class="secondary-button" type="submit">{{ 'تعطيل المنتج' if product.is_active else 'تفعيل المنتج' }}</button></form>{% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}

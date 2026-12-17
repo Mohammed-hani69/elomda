@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}المخازن والأرصدة - ELOMDA ERP{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/warehouses/warehouses.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/inventory/inventory.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div>
+                    <p class="page-eyebrow">إدارة المخازن والمخزون</p>
+                    <h1>{{ selected_warehouse.name if selected_warehouse else 'المخازن والأرصدة' }}</h1>
+                </div>
+            </div>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            {% if selected_warehouse %}
+            <div class="warehouse-selected-heading">
+                <div>
+                    <h2>أرصدة المخزن</h2>
+                    <p>{{ selected_warehouse.branch.name }}{% if selected_warehouse.location %} · {{ selected_warehouse.location }}{% endif %}</p>
+                </div>
+                <a class="secondary-button" href="{{ url_for('warehouses.index') }}">عرض كل المخازن</a>
+            </div>
+            <section class="panel management-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>المنتج</th><th>رمز المنتج</th><th>الوحدة</th><th>المتاح بالمخزن</th><th>آخر تحديث</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for balance in balances %}
+                            <tr>
+                                <td>
+                                    {% if current_user and 'products.view' in current_user.permissions %}
+                                    <a class="product-name-link" href="{{ url_for('products.detail', product_id=balance.product.id) }}"><strong>{{ balance.product.name }}</strong></a>
+                                    {% else %}
+                                    <strong>{{ balance.product.name }}</strong>
+                                    {% endif %}
+                                </td>
+                                <td><span class="tag code-tag">{{ balance.product.code }}</span></td>
+                                <td>{{ balance.product.base_unit.name }}</td>
+                                <td class="quantity available">{{ balance.available_quantity|number }}</td>
+                                <td>{{ balance.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد منتجات أو أرصدة مسجلة في هذا المخزن</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% endif %}
+
+            <section class="warehouse-list-section">
+                <div class="section-heading">
+                    <div><h2>{{ 'كل المخازن' if selected_warehouse else 'المخازن المسجلة' }}</h2><p>اختر مخزنًا لعرض المنتجات والأرصدة بداخله</p></div>
+                </div>
+                <div class="warehouse-balance-grid">
+                    {% for warehouse in warehouses %}
+                    {% set stats = balance_stats.get(warehouse.id, {}) %}
+                    <article class="panel warehouse-balance-card {% if selected_warehouse and selected_warehouse.id == warehouse.id %}selected{% endif %}">
+                        <div class="warehouse-balance-card-heading">
+                            <span class="warehouse-balance-icon" aria-hidden="true">▦</span>
+                            <span class="status {{ 'active' if warehouse.is_active else 'inactive' }}">{{ 'نشط' if warehouse.is_active else 'معطل' }}</span>
+                        </div>
+                        <h3>{{ warehouse.name }}</h3>
+                        <span class="tag code-tag">{{ warehouse.code }}</span>
+                        <p>{{ warehouse.branch.name }}{% if warehouse.location %} · {{ warehouse.location }}{% endif %}</p>
+                        {% if current_user and 'inventory.view' in current_user.permissions %}
+                        <div class="warehouse-stock-stats">
+                            <span>أصناف مسجلة <strong>{{ stats.get('products', 0) }}</strong></span>
+                            <span>إجمالي المتاح <strong>{{ stats.get('quantity', 0)|number }}</strong></span>
+                        </div>
+                        <a class="warehouse-balance-open" href="{{ url_for('warehouses.index', warehouse_id=warehouse.id) }}">عرض الأرصدة</a>
+                        {% endif %}
+                        {% if current_user and 'warehouses.edit' in current_user.permissions %}
+                        <a class="table-action warehouse-edit-link" href="{{ url_for('warehouses.edit', warehouse_id=warehouse.id) }}">تعديل بيانات المخزن</a>
+                        {% endif %}
+                    </article>
+                    {% else %}
+                    <div class="panel empty-state">لا توجد مخازن مسجلة</div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            {% if current_user and 'warehouses.create' in current_user.permissions %}
+            <details class="panel warehouse-create-panel" id="warehouse-create" {% if show_create_form %}open{% endif %}>
+                <summary><span>إضافة مخزن جديد</span><span class="warehouse-create-toggle">＋</span></summary>
+                {% if branches %}
+                <form method="post" action="{{ url_for('warehouses.index') }}" class="warehouse-inline-form">
+                    <div class="form-grid">
+                        <div class="form-field"><label for="warehouse-name">اسم المخزن</label><input id="warehouse-name" name="name" required></div>
+                        <div class="form-field"><label for="warehouse-branch">الفرع</label><select id="warehouse-branch" name="branch_id" required><option value="">اختر الفرع</option>{% for branch in branches %}<option value="{{ branch.id }}">{{ branch.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="warehouse-location">الموقع</label><input id="warehouse-location" name="location"></div>
+                    </div>
+                    <p class="form-help">سيتم إنشاء رمز المخزن تلقائيًا عند الحفظ.</p>
+                    <label class="active-check"><input type="checkbox" name="is_active" checked> مخزن نشط</label>
+                    <div class="form-actions"><button class="primary-button" type="submit">حفظ المخزن</button></div>
+                </form>
+                {% else %}
+                <div class="empty-state">أضف فرعًا نشطًا أولًا حتى تتمكن من إنشاء مخزن.</div>
+                {% endif %}
+            </details>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل فاتورة البيع - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/sales/sales.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">فاتورة بيع</p><h1>{{ invoice.reference }}</h1></div>
+                <div class="page-actions">
+                    <a class="secondary-button" target="_blank" href="{{ url_for('sales.print_invoice', invoice_id=invoice.id) }}">طباعة</a>
+                    <a class="secondary-button" href="{{ url_for('sales.invoices') }}">القائمة</a>
+                    {% if invoice.status == 'draft' and current_user and 'sales.approve' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('sales.approve_invoice', invoice_id=invoice.id) }}">
+                        <button class="primary-button" type="submit">اعتماد الفاتورة</button>
+                    </form>
+                    {% endif %}
+                    {% if invoice.status in ('draft', 'approved', 'paid') and current_user and 'sales.cancel' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('sales.cancel_invoice', invoice_id=invoice.id) }}">
+                        <button class="secondary-button" type="submit">إلغاء وإرجاع الكمية للمخزن</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            {% if invoice.status == 'draft' %}
+            <div class="notice info">تم خصم الكميات من المخزن عند إنشاء الفاتورة. اعتماد الفاتورة يسجل أثرها المالي ولا يخصم المخزون مرة أخرى.</div>
+            {% elif invoice.status in ('approved', 'paid') %}
+            <div class="notice success">الفاتورة معتمدة؛ تم خصم كمياتها من المخزن.</div>
+            {% elif invoice.status == 'cancelled' %}
+            <div class="notice info">تم إلغاء الفاتورة وإرجاع الكميات إلى المخزن.</div>
+            {% endif %}
+
+            <section class="panel">
+                <div class="sales-summary">
+                    <div><span>العميل</span><strong>{{ invoice.customer.name }}</strong></div>
+                    <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
+                    <div><span>الحالة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة','cancelled':'ملغاة'}.get(invoice.status, invoice.status) }}</strong></div>
+                    <div><span>الإجمالي</span><strong>{{ invoice.total_amount|number }}</strong></div>
+                    <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
+                    <div><span>تكلفة البضاعة</span><strong>{{ invoice.cost_total|number }}</strong></div>
+                    <div><span>الهامش الإجمالي</span><strong>{{ invoice.gross_profit|number }}</strong></div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>التكلفة</th><th>الإجمالي</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in invoice.items %}
+                            <tr>
+                                <td>{{ item.product.name }}</td>
+                                <td>{{ item.unit.name }}</td>
+                                <td>{{ item.quantity|number }}</td>
+                                <td>{{ item.unit_price|number }}</td>
+                                <td>{{ item.unit_cost|number }}</td>
+                                <td>{{ item.line_total|number }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6"><div class="empty-state">لا توجد أصناف</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}بيانات العميل - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/customers/customers.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main customer-profile-main">
+            <div class="page-heading customer-page-heading">
+                <div>
+                    <p class="page-eyebrow">ملف العميل</p>
+                    <h1>بيانات العميل</h1>
+                </div>
+                <div class="page-actions">
+                    <a class="secondary-button" href="{{ url_for('customers.index') }}">القائمة</a>
+                    {% if current_user and 'customers.edit' in current_user.permissions %}
+                    <a class="secondary-button" href="{{ url_for('customers.edit', customer_id=customer.id) }}">تعديل البيانات</a>
+                    {% endif %}
+                    {% if current_user and 'customers.statement' in current_user.permissions %}
+                    <a class="primary-button" href="{{ url_for('customers.statement', customer_id=customer.id) }}">كشف الحساب</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <section class="customer-hero">
+                <div class="customer-hero-main">
+                    <div class="customer-avatar">{{ customer.name[0] }}</div>
+                    <div class="customer-identity">
+                        <div class="customer-identity-top">
+                            <span class="customer-code">{{ customer.code }}</span>
+                            <span class="customer-status {{ 'is-active' if customer.is_active else 'is-inactive' }}">{{ 'عميل نشط' if customer.is_active else 'عميل معطل' }}</span>
+                        </div>
+                        <h2>{{ customer.name }}</h2>
+                        <p>{{ customer.company_name or ({'hotel':'فندق','restaurant':'مطعم','company':'شركة','individual':'فرد','other':'أخرى'}.get(customer.customer_type, customer.customer_type)) }}</p>
+                    </div>
+                </div>
+                {% if current_user and 'customers.disable' in current_user.permissions %}
+                <form method="post" action="{{ url_for('customers.toggle', customer_id=customer.id) }}">
+                    <button class="customer-status-action {{ 'deactivate' if customer.is_active else 'activate' }}" type="submit">{{ 'تعطيل العميل' if customer.is_active else 'تفعيل العميل' }}</button>
+                </form>
+                {% endif %}
+                <div class="customer-hero-decoration" aria-hidden="true"></div>
+            </section>
+
+            <section class="customer-summary-grid" aria-label="ملخص حساب العميل">
+                <article class="panel customer-stat customer-stat-balance">
+                    <span>رصيد المديونية</span>
+                    <strong>{{ summary.balance|number }}</strong>
+                    <small>صافي الرصيد المستحق</small>
+                </article>
+                <article class="panel customer-stat customer-stat-sales">
+                    <span>إجمالي المبيعات</span>
+                    <strong>{{ summary.sales|number }}</strong>
+                    <small>إجمالي الحركات المدينة</small>
+                </article>
+                <article class="panel customer-stat customer-stat-collections">
+                    <span>إجمالي التحصيلات</span>
+                    <strong>{{ summary.collections|number }}</strong>
+                    <small>إجمالي الحركات الدائنة</small>
+                </article>
+            </section>
+
+            <section class="panel customer-information">
+                <div class="customer-section-heading">
+                    <span class="customer-section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0M4 4h2M18 4h2"/></svg>
+                    </span>
+                    <div><h2>معلومات العميل</h2><p>بيانات التواصل والتعامل التجاري</p></div>
+                </div>
+                <div class="customer-information-grid">
+                    <div class="customer-info-item"><span>نوع العميل</span><strong>{{ {'hotel':'فندق','restaurant':'مطعم','company':'شركة','individual':'فرد','other':'أخرى'}.get(customer.customer_type, customer.customer_type) }}</strong></div>
+                    <div class="customer-info-item"><span>الشركة أو الفندق</span><strong>{{ customer.company_name or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>مسؤول الحساب</span><strong>{{ customer.contact_person or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>الهاتف</span><strong>{{ customer.phone or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>الجوال</span><strong>{{ customer.mobile or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>البريد الإلكتروني</span><strong>{{ customer.email or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>الرقم الضريبي</span><strong>{{ customer.tax_number or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>العنوان</span><strong>{{ customer.address or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>مجموعة الأسعار</span><strong>{{ customer.price_group or '-' }}</strong></div>
+                    <div class="customer-info-item"><span>حد الائتمان</span><strong>{{ customer.credit_limit|number }}</strong></div>
+                    <div class="customer-info-item"><span>فترة السداد</span><strong>{{ customer.payment_days }} يوم</strong></div>
+                    <div class="customer-info-item"><span>الرصيد الافتتاحي</span><strong>{{ customer.opening_balance|number }}</strong></div>
+                </div>
+            </section>
+
+            <section class="panel customer-transactions">
+                <div class="customer-section-heading customer-transactions-heading">
+                    <span class="customer-section-icon customer-ledger-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
+                    </span>
+                    <div><h2>سجل الحساب</h2><p>المبيعات والمرتجعات والتحصيلات</p></div>
+                    {% if current_user and 'customers.statement' in current_user.permissions %}
+                    <a class="customer-ledger-link" href="{{ url_for('customers.statement', customer_id=customer.id) }}">عرض كشف الحساب <span aria-hidden="true">←</span></a>
+                    {% endif %}
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+                        <tbody>
+                            {% for transaction in transactions %}
+                            <tr>
+                                <td>{{ transaction.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td><span class="customer-transaction-reference">{{ transaction.reference }}</span></td>
+                                <td>{{ transaction.description or transaction.transaction_type }}</td>
+                                <td>{{ transaction.debit_amount|number }}</td>
+                                <td>{{ transaction.credit_amount|number }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد معاملات مسجلة</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}الخزائن - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/treasury/treasury.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main treasury-page-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">الخزينة والبنوك</p><div class="accounting-page-title"><h1>الخزائن</h1>{{ help_tip('إدارة الخزائن النقدية المستخدمة لحفظ أرصدة النقد وتسجيل سندات القبض والصرف.') }}</div></div>
+                {% if current_user and 'treasury.manage' in current_user.permissions %}
+                <button class="primary-button" id="toggle-treasury-form" type="button" aria-expanded="false" aria-controls="treasury-form">إضافة خزينة</button>
+                {% endif %}
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% if current_user and 'treasury.manage' in current_user.permissions %}
+            <form class="panel form-panel treasury-form" id="treasury-form" method="post" hidden>
+                <section class="form-section">
+                    <div class="accounting-section-heading"><h2>بيانات الخزينة</h2>{{ help_tip('أدخل بيانات الخزينة ورصيدها عند بدء استخدامها في النظام.') }}</div>
+                    <div class="form-grid">
+                        <div class="form-field"><div class="accounting-field-label"><label for="cashbox-code">رمز الخزينة</label>{{ help_tip('رمز فريد للتعرف على الخزينة وتمييزها عن غيرها.') }}</div><input id="cashbox-code" name="code" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="cashbox-name">اسم الخزينة</label>{{ help_tip('الاسم الذي سيظهر عند اختيار الخزينة في السندات والتقارير.') }}</div><input id="cashbox-name" name="name" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="cashbox-opening-balance">الرصيد الافتتاحي</label>{{ help_tip('المبلغ الموجود في الخزينة عند بدء تسجيلها؛ لا يمكن أن يكون سالبًا.') }}</div><input id="cashbox-opening-balance" name="opening_balance" type="number" step="0.0001" min="0" value="0"></div>
+                    </div>
+                </section>
+                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">حفظ الخزينة</button>{{ help_tip('يحفظ الخزينة ويضيفها إلى قائمة الخزائن المتاحة.') }}</div></div>
+            </form>
+            {% endif %}
+            <section class="panel treasury-list-panel">
+                <div class="accounting-section-heading"><h2>الخزائن المسجلة</h2>{{ help_tip('تعرض الخزائن وأرصدتها الافتتاحية وحالتها.') }}</div>
+                <div class="table-wrap"><table>
+                    <thead><tr>
+                        <th>الكود {{ help_tip('الرمز الفريد للخزينة.') }}</th>
+                        <th>الاسم {{ help_tip('اسم الخزينة المستخدمة في النظام.') }}</th>
+                        <th>الرصيد الافتتاحي {{ help_tip('الرصيد المسجل عند إنشاء الخزينة.') }}</th>
+                        <th>الحالة {{ help_tip('توضح ما إذا كانت الخزينة نشطة.') }}</th>
+                    </tr></thead>
+                    <tbody>{% for cashbox in cashboxes %}
+                    <tr><td><span class="tag code-tag">{{ cashbox.code }}</span></td><td>{{ cashbox.name }}</td><td>{{ cashbox.opening_balance|number }}</td><td><span class="status {{ 'active' if cashbox.is_active else 'inactive' }}">{{ 'نشطة' if cashbox.is_active else 'معطلة' }}</span></td></tr>
+                    {% else %}
+                    <tr><td colspan="4"><div class="empty-state">لا توجد خزائن</div></td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if current_user and 'treasury.manage' in current_user.permissions %}
+<script>
+    const treasuryFormToggle = document.getElementById("toggle-treasury-form");
+    const treasuryForm = document.getElementById("treasury-form");
+    treasuryFormToggle.addEventListener("click", () => {
+        const isOpening = treasuryForm.hidden;
+        treasuryForm.hidden = !isOpening;
+        treasuryFormToggle.setAttribute("aria-expanded", String(isOpening));
+        treasuryFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إضافة خزينة";
+        if (isOpening) document.getElementById("cashbox-code").focus();
+    });
+</script>
+{% endif %}
+{% endblock %}

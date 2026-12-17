@@ -1,0 +1,29 @@
+@page { size: A4; margin: 8mm; }
+
+.barcode-print-actions { display: flex; justify-content: center; gap: 10px; margin: 16px auto; }
+.barcode-print-actions a, .barcode-print-actions button { padding: 9px 16px; border: 1px solid rgba(109, 40, 217, .2); border-radius: 8px; color: #6D28D9; background: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.barcode-print-actions button { border-color: #6D28D9; color: #fff; background: #6D28D9; }
+.barcode-page-heading { display: flex; align-items: center; gap: 10px; max-width: 190mm; margin: 0 auto 8mm; padding: 4mm; border: 1px solid rgba(109, 40, 217, .14); border-radius: 3mm; background: rgba(109, 40, 217, .05); }
+.barcode-page-heading img { width: 23mm; height: 14mm; object-fit: contain; }
+.barcode-page-heading div { display: grid; gap: 2mm; }
+.barcode-page-heading strong { color: #6D28D9; font-size: 13pt; }
+.barcode-page-heading span { color: #716C80; font-size: 9pt; }
+.barcode-labels { display: grid; grid-template-columns: repeat(2, 70mm); justify-content: center; align-content: start; gap: 5mm; }
+.barcode-labels .print-label { width: 70mm; min-height: 36mm; gap: 1.5mm; padding: 2.5mm; border: 1px dashed rgba(109, 40, 217, .45); border-radius: 2mm; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+.barcode-labels .print-logo { width: 10mm; height: 6mm; }
+.barcode-labels .print-label strong { max-width: 64mm; color: #252033; font-size: 9pt; }
+.barcode-labels .print-label > span { max-width: 64mm; color: #716C80; font-size: 8pt; }
+.barcode-svg { display: block; width: 58mm; height: 12mm; }
+.barcode-labels .print-label code { color: #252033; font-size: 8pt; letter-spacing: 1px; }
+.barcode-labels .print-label small { color: #716C80; font-size: 7.5pt; }
+.barcode-empty { max-width: 190mm; margin: 20mm auto; padding: 12mm; border: 1px solid rgba(109, 40, 217, .14); border-radius: 3mm; color: #716C80; text-align: center; }
+
+@media (max-width: 700px) {
+    .barcode-labels { grid-template-columns: minmax(0, 70mm); }
+}
+@media print {
+    .barcode-print-actions { display: none; }
+    .barcode-page-heading { margin-top: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .barcode-labels { gap: 3mm; }
+    .barcode-labels .print-label { border-color: #777; }
+}

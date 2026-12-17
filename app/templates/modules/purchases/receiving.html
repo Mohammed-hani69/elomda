@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}استلام المشتريات - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المشتريات والمخزون</p><h1>استلام البضاعة</h1></div>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <form class="panel form-panel purchase-form" method="post">
+                <div class="form-grid">
+                    <div class="form-field"><label for="receiving-reference">رقم مستند الاستلام</label><input id="receiving-reference" name="reference" required></div>
+                    <div class="form-field">
+                        <label for="purchase-invoice">فاتورة المشتريات المعتمدة وبها كميات متبقية</label>
+                        <select id="purchase-invoice" name="purchase_invoice_id" required>
+                            <option value="">اختر الفاتورة</option>
+                            {% for invoice in invoices %}
+                            <option value="{{ invoice.id }}">{{ invoice.reference }} - {{ invoice.supplier.name }} - {{ invoice.warehouse.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="form-help">يتم تسجيل الاستلام في المخزن المحدد بالفاتورة.</small>
+                    </div>
+                </div>
+                <section class="form-section">
+                    <h2>الكميات المستلمة جزئيًا</h2>
+                    {% for invoice in invoices %}
+                        {% for item in invoice.items %}
+                            {% if item.received_quantity < item.quantity %}
+                            <div class="receive-line">
+                                <input type="hidden" name="invoice_item_ids" value="{{ item.id }}">
+                                <label>{{ invoice.reference }} - {{ item.product.name }}</label>
+                                <span>المتبقي: {{ (item.quantity - item.received_quantity)|number }}</span>
+                                <input name="received_quantities" type="number" step="0.000001" min="0" max="{{ item.quantity - item.received_quantity }}" placeholder="الكمية المستلمة">
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                    <div class="empty-state">لا توجد فواتير معتمدة بها كميات متبقية للاستلام.</div>
+                    {% endfor %}
+                </section>
+                {% if invoices %}
+                <div class="form-actions"><button class="primary-button" type="submit">اعتماد الاستلام</button></div>
+                {% endif %}
+            </form>
+
+            <section class="panel recent-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>المرجع</th><th>الفاتورة</th><th>المخزن</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+                        <tbody>
+                            {% for receiving in receiving_documents %}
+                            <tr><td>{{ receiving.reference }}</td><td>{{ receiving.purchase_invoice.reference }}</td><td>{{ receiving.warehouse.name }}</td><td>{{ receiving.status }}</td><td>{{ receiving.created_at.strftime('%Y-%m-%d') }}</td></tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد مستندات استلام</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

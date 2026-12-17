@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>فاتورة مشتريات {{ invoice.reference }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/print.css') }}">
+</head>
+<body>
+    <div class="print-actions">
+        <a href="{{ url_for('purchases.invoice_detail', invoice_id=invoice.id) }}">العودة للفاتورة</a>
+        <button type="button" onclick="window.print()">طباعة الفاتورة</button>
+    </div>
+    <main class="purchase-invoice">
+        <header class="invoice-header">
+            <div class="invoice-brand">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
+                <div><strong>ELOMDA</strong><span>نظام إدارة موارد المؤسسة</span></div>
+            </div>
+            <div class="invoice-title">
+                <span>مستند مشتريات</span>
+                <h1>فاتورة شراء</h1>
+                <strong class="invoice-reference">{{ invoice.reference }}</strong>
+            </div>
+        </header>
+
+        <section class="invoice-info">
+            <div><span>المورد</span><strong>{{ invoice.supplier.name }}</strong></div>
+            <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
+            <div><span>تاريخ الفاتورة</span><strong>{{ invoice.invoice_date.strftime('%Y-%m-%d') }}</strong></div>
+            <div><span>تاريخ الاستحقاق</span><strong>{{ invoice.due_date.strftime('%Y-%m-%d') if invoice.due_date else '-' }}</strong></div>
+            <div><span>نوع الدفع</span><strong>{{ 'نقدي' if invoice.payment_type == 'cash' else 'آجل' }}</strong></div>
+            <div><span>حالة الفاتورة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة'}.get(invoice.status, invoice.status) }}</strong></div>
+            {% if invoice.purchase_order %}
+            <div><span>أمر الشراء</span><strong>{{ invoice.purchase_order.reference }}</strong></div>
+            {% endif %}
+        </section>
+
+        <section class="items-section">
+            <div class="section-title"><span></span><h2>تفاصيل الأصناف</h2></div>
+            <table>
+                <thead>
+                    <tr><th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>المستلم</th><th>تكلفة الوحدة</th><th>الإجمالي</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in invoice.items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="item-name">{{ item.product.name }}</td>
+                        <td>{{ item.unit.name }}</td>
+                        <td>{{ item.quantity|number }}</td>
+                        <td>{{ item.received_quantity|number }}</td>
+                        <td>{{ item.unit_cost|number }}</td>
+                        <td class="item-total">{{ item.line_total|number }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="empty-row">لا توجد أصناف مسجلة</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <footer class="invoice-footer">
+            <div class="invoice-count"><span>عدد الأصناف</span><strong>{{ invoice.items|length }}</strong></div>
+            <div class="invoice-totals">
+                <div><span>الإجمالي قبل الإضافات</span><strong>{{ invoice.subtotal|number }}</strong></div>
+                <div><span>الخصم</span><strong>{{ invoice.discount_amount|number }}</strong></div>
+                <div><span>مصاريف إضافية</span><strong>{{ invoice.extra_expenses|number }}</strong></div>
+                <div><span>الضريبة</span><strong>{{ invoice.tax_amount|number }}</strong></div>
+                <div class="grand-total"><span>الإجمالي النهائي</span><strong>{{ invoice.total_amount|number }}</strong></div>
+                <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
+                <div class="remaining-total"><span>المتبقي</span><strong>{{ (invoice.total_amount - invoice.paid_amount)|number }}</strong></div>
+            </div>
+        </footer>
+        <div class="invoice-signatures">
+            <div><span>المستلم</span></div>
+            <div><span>المحاسب</span></div>
+            <div><span>اعتماد الإدارة</span></div>
+        </div>
+        <div class="invoice-note">تم إنشاء هذا المستند بواسطة نظام ELOMDA ERP</div>
+    </main>
+</body>
+</html>

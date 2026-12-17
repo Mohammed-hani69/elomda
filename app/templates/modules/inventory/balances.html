@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}أرصدة المخزون - ELOMDA ERP{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/inventory/inventory.css') }}">
+{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div>
+                    <p class="page-eyebrow">إدارة المخزون</p>
+                    <h1>{{ selected_warehouse.name if selected_warehouse else 'المخازن والأرصدة' }}</h1>
+                </div>
+                {% if selected_warehouse %}
+                <a class="secondary-button" href="{{ url_for('inventory.balances') }}">العودة للمخازن</a>
+                {% endif %}
+            </div>
+
+            {% if selected_warehouse %}
+            <section class="panel warehouse-balance-summary">
+                <div><span>رمز المخزن</span><strong>{{ selected_warehouse.code }}</strong></div>
+                <div><span>الفرع</span><strong>{{ selected_warehouse.branch.name }}</strong></div>
+                <div><span>الموقع</span><strong>{{ selected_warehouse.location or '-' }}</strong></div>
+            </section>
+
+            <section class="panel management-panel">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>المنتج</th>
+                                <th>رمز المنتج</th>
+                                <th>المتاح بالمخزن</th>
+                                <th>آخر تحديث</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for balance in balances %}
+                            <tr>
+                                <td>
+                                    {% if current_user and 'products.view' in current_user.permissions %}
+                                    <a class="product-name-link" href="{{ url_for('products.detail', product_id=balance.product.id) }}"><strong>{{ balance.product.name }}</strong></a>
+                                    {% else %}
+                                    <strong>{{ balance.product.name }}</strong>
+                                    {% endif %}
+                                </td>
+                                <td><span class="tag code-tag">{{ balance.product.code }}</span></td>
+                                <td class="quantity available">{{ balance.available_quantity|number }}</td>
+                                <td>{{ balance.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4"><div class="empty-state">لا توجد منتجات أو أرصدة مسجلة في هذا المخزن</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% else %}
+            <section class="warehouse-balance-grid">
+                {% for warehouse in warehouses %}
+                <a class="panel warehouse-balance-card" href="{{ url_for('inventory.balances', warehouse_id=warehouse.id) }}">
+                    <div class="warehouse-balance-card-heading">
+                        <span class="warehouse-balance-icon" aria-hidden="true">▦</span>
+                        <span class="status {{ 'active' if warehouse.is_active else 'inactive' }}">{{ 'نشط' if warehouse.is_active else 'معطل' }}</span>
+                    </div>
+                    <h2>{{ warehouse.name }}</h2>
+                    <span class="tag code-tag">{{ warehouse.code }}</span>
+                    <p>{{ warehouse.branch.name }}{% if warehouse.location %} · {{ warehouse.location }}{% endif %}</p>
+                    <span class="warehouse-balance-open">عرض المنتجات والأرصدة</span>
+                </a>
+                {% else %}
+                <div class="panel empty-state">لا توجد مخازن مسجلة</div>
+                {% endfor %}
+            </section>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}تفاصيل فاتورة الشراء - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">فاتورة مشتريات</p><h1>{{ invoice.reference }}</h1></div>
+                <div class="page-actions">
+                    <a class="primary-button" href="{{ url_for('purchases.print_invoice_barcodes', invoice_id=invoice.id) }}">طباعة باركود منتجات الفاتورة</a>
+                    <a class="secondary-button" href="{{ url_for('purchases.print_invoice', invoice_id=invoice.id) }}">طباعة الفاتورة</a>
+                    <a class="secondary-button" href="{{ url_for('purchases.invoices') }}">القائمة</a>
+                    {% if invoice.status == 'draft' and current_user and 'purchases.approve' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('purchases.approve_invoice', invoice_id=invoice.id) }}">
+                        <button class="primary-button" type="submit">اعتماد الفاتورة وإضافة الأصناف للمخزن</button>
+                    </form>
+                    {% endif %}
+                    {% set state = namespace(has_remaining=false) %}
+                    {% for item in invoice.items %}
+                        {% if item.received_quantity < item.quantity %}
+                            {% set state.has_remaining = true %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if invoice.status == 'approved' and state.has_remaining and current_user and 'purchases.receive' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('purchases.receive_invoice_remaining', invoice_id=invoice.id) }}">
+                        <button class="secondary-button" type="submit">استلام الكميات المتبقية في المخزن</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            {% if invoice.status == 'draft' %}
+            <div class="notice info">الفاتورة مسودة؛ لن تظهر الكميات في المخزون حتى اعتمادها. عند الاعتماد ستُضاف تلقائيًا إلى المخزن المحدد بالفاتورة.</div>
+            {% endif %}
+
+            <section class="panel">
+                <div class="purchase-summary">
+                    <div><span>المورد</span><strong>{{ invoice.supplier.name }}</strong></div>
+                    <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
+                    <div><span>الحالة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة'}.get(invoice.status, invoice.status) }}</strong></div>
+                    <div><span>الإجمالي</span><strong>{{ invoice.total_amount|number }}</strong></div>
+                    <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية بالفاتورة</th><th>المستلم</th><th>المتبقي</th><th>التكلفة</th><th>الإجمالي</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in invoice.items %}
+                            <tr>
+                                <td>{{ item.product.name }}</td>
+                                <td>{{ item.unit.name }}</td>
+                                <td>{{ item.quantity|number }}</td>
+                                <td>{{ item.received_quantity|number }}</td>
+                                <td>{{ (item.quantity - item.received_quantity)|number }}</td>
+                                <td>{{ item.unit_cost|number }}</td>
+                                <td>{{ item.line_total|number }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7"><div class="empty-state">لا توجد أصناف</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

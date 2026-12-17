@@ -1,0 +1,99 @@
+.management-panel { padding: 0; }
+.management-toolbar { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+.table-search input { width: min(260px, 100%); height: var(--control-height-compact); padding: 0 13px; border: 1px solid var(--border); border-radius: 9px; outline: none; background: #FCFBFD; }
+.result-count { color: var(--text-secondary); font-size: 12px; }
+.table-user { display: flex; align-items: center; gap: 9px; }
+.user-avatar.small { width: 34px; height: 34px; }
+.tag { display: inline-flex; margin: 2px; padding: 4px 8px; color: var(--primary); background: var(--primary-soft); border-radius: 12px; font-size: 11px; }
+.status { display: inline-flex; padding: 4px 9px; border-radius: 12px; font-size: 11px; }
+.status.active { color: var(--success); background: var(--success-soft); }
+.status.inactive { color: var(--danger); background: var(--danger-soft); }
+.table-action { color: var(--primary); text-decoration: none; font-weight: 600; }
+.muted { color: var(--text-secondary); }
+.notice { margin-bottom: 14px; padding: 11px 14px; border: 1px solid var(--border); border-radius: 9px; background: #fff; }
+.notice.error { color: #A43838; border-color: #F0CBC8; background: var(--danger-soft); }
+.notice.success { color: #126B49; border-color: #C6E8D5; background: var(--success-soft); }
+
+.form-panel {
+    width: min(var(--form-width-wide), 100%);
+    max-width: var(--form-width);
+    margin-inline: auto;
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-6);
+}
+.form-section {
+    display: grid;
+    gap: var(--space-4);
+}
+.form-section + .form-section { padding-top: 22px; border-top: 1px solid var(--border); }
+.form-section h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.form-grid.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-field { display: grid; gap: 8px; }
+.form-field label { color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.form-field input, .form-field select {
+    width: 100%;
+    height: var(--control-height);
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    background: #fff;
+    color: var(--text-primary);
+}
+.form-field input[type="date"], .form-field input[type="datetime-local"], .form-field input[type="time"] { direction: ltr; text-align: right; }
+.form-field input::placeholder, .form-field textarea::placeholder { color: #94A3B8; }
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(109,40,217,.1);
+}
+.check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.check-grid label, .active-check { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text-secondary); font-size: 13px; }
+.form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 0 4px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+.form-actions .primary-button,
+.form-actions .secondary-button { min-width: 110px; height: var(--button-height); }
+
+.roles-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .7fr); gap: 16px; }
+.role-list { display: grid; gap: 8px; margin-top: 16px; }
+.role-list details { border: 1px solid var(--border); border-radius: 7px; }
+.role-list summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; cursor: pointer; }
+.role-list summary small { color: var(--text-secondary); }
+.role-list details form { padding: 12px; border-top: 1px solid var(--border); }
+.permission-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.permission-grid label { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 7px; }
+.permission-grid label span { display: flex; flex-direction: column; }
+.permission-grid strong { font-size: 12px; direction: ltr; text-align: right; }
+.permission-grid small { color: var(--text-secondary); font-size: 11px; }
+.side-form { display: grid; gap: 12px; margin-top: 16px; }
+.permission-create { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.permission-create h3 { margin: 0 0 12px; font-size: 14px; }
+.permission-create form { display: grid; gap: 10px; }
+
+@media (max-width: 900px) {
+    .form-panel { width: 100%; padding: 18px; }
+    .roles-layout { grid-template-columns: 1fr; }
+    .management-toolbar { align-items: flex-start; }
+    .table-search { flex: 1; }
+    .table-search input { width: 100%; }
+}
+@media (max-width: 600px) {
+    .form-panel { padding: 14px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-actions { flex-direction: row; }
+    .form-actions .primary-button,
+    .form-actions .secondary-button { width: auto; min-width: 0; flex: 1; }
+    .form-grid.compact, .check-grid, .permission-grid { grid-template-columns: 1fr; }
+}
