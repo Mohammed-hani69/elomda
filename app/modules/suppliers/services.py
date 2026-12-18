@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 
@@ -19,31 +20,32 @@ class SupplierService:
 
     @staticmethod
     def create_supplier(data, created_by_id):
-        code = data.get("code", "").strip()
         name = " ".join(data.get("name", "").split())
-        if not code or not name:
-            raise ValueError("رمز المورد واسم المورد مطلوبان")
+        if not name:
+            raise ValueError("اسم المورد مطلوب")
 
         supplier = Supplier(
-            code=code,
+            code=f"TMP-{uuid4().hex}",
             name=name,
-            contact_person=data.get("contact_person", "").strip() or None,
             phone=data.get("phone", "").strip() or None,
-            mobile=data.get("mobile", "").strip() or None,
-            email=data.get("email", "").strip() or None,
-            tax_number=data.get("tax_number", "").strip() or None,
             address=data.get("address", "").strip() or None,
             payment_terms=data.get("payment_terms", "").strip() or None,
             credit_limit=SupplierService._decimal(data.get("credit_limit"), "حد الائتمان"),
-            opening_balance=SupplierService._decimal(data.get("opening_balance"), "الرصيد الافتتاحي", allow_negative=True),
         )
 
         db.session.add(supplier)
         try:
             db.session.flush()
+            sequence = supplier.id
+            while True:
+                code = f"SUP-{sequence:05d}"
+                if not Supplier.query.filter_by(code=code).first():
+                    supplier.code = code
+                    break
+                sequence += 1
         except IntegrityError:
             db.session.rollback()
-            raise ValueError("رمز المورد أو الرقم الضريبي مستخدم بالفعل")
+            raise ValueError("تعذر إنشاء رمز فريد للمورد، حاول مرة أخرى")
 
         SupplierService._record_opening_balance(supplier, created_by_id)
 
