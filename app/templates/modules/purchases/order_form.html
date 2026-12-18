@@ -29,7 +29,7 @@
                 </section>
                 <section class="form-section">
                     <h2>الأصناف</h2>
-                    <div class="purchase-lines" id="purchase-lines"></div>
+                    <div class="purchase-lines" id="purchase-lines" data-product-search-url="{{ url_for('purchases.search_purchase_products') }}"></div>
                     <template id="purchase-line-template">
                         <div class="purchase-line">
                             <div class="purchase-product">

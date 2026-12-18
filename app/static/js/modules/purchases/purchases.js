@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!lines || !template || !addButton) {
         return;
     }
+    const productSearchUrl = lines.dataset.productSearchUrl;
 
     const setFeedback = (row, message, error = false) => {
         const feedback = row.querySelector(".purchase-product-feedback");
@@ -68,9 +69,13 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const searchProducts = async (query) => {
-        const url = new URL("/purchases/products/search", window.location.origin);
+        const url = new URL(productSearchUrl, window.location.origin);
         url.searchParams.set("q", query);
         const response = await fetch(url, { headers: { Accept: "application/json" } });
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+            throw new Error("تعذر البحث عن المنتجات. حدّث الصفحة وحاول مرة أخرى.");
+        }
         const result = await response.json();
         if (!response.ok) {
             throw new Error(result.error || "تعذر البحث عن المنتجات");
