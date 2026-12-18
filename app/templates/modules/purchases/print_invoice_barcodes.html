@@ -19,6 +19,15 @@
         {% endif %}
         <button type="button" onclick="window.print()">طباعة الباركود</button>
     </div>
+    <section class="barcode-size-controls" aria-label="إعدادات حجم الاستيكر">
+        <label>عرض الاستيكر (مم)
+            <input id="sticker-width" type="number" min="20" max="100" step="1" value="70">
+        </label>
+        <label>ارتفاع الاستيكر (مم)
+            <input id="sticker-height" type="number" min="15" max="80" step="1" value="36">
+        </label>
+        <button id="reset-sticker-size" type="button">إعادة للمقاس الافتراضي</button>
+    </section>
     <header class="barcode-page-heading">
         <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
         <div><strong>باركود أصناف {{ 'فاتورة الشراء' if invoice is defined else 'طلب الشراء' }}</strong><span>{{ invoice.reference if invoice is defined else order.reference }} · {{ invoice.supplier.name if invoice is defined else order.supplier.name }}</span></div>
@@ -26,6 +35,7 @@
     {% if labels %}
     <main class="barcode-labels">
         {% for label in labels %}
+        {% for copy in range(label.quantity|default(1)) %}
         <article class="print-label">
             <img class="print-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
             <strong>{{ label.product.name }}</strong>
@@ -39,9 +49,40 @@
             <small>{{ label.unit.name }}</small>
         </article>
         {% endfor %}
+        {% endfor %}
     </main>
     {% else %}
     <main class="barcode-empty">لا توجد أصناف في هذا المستند لطباعة باركودها.</main>
     {% endif %}
+    <script>
+        const stickerWidthInput = document.getElementById("sticker-width");
+        const stickerHeightInput = document.getElementById("sticker-height");
+        const defaultStickerSize = { width: 70, height: 36 };
+        const savedStickerSize = JSON.parse(localStorage.getItem("purchaseStickerSize") || "null");
+
+        if (savedStickerSize) {
+            stickerWidthInput.value = savedStickerSize.width;
+            stickerHeightInput.value = savedStickerSize.height;
+        }
+
+        const applyStickerSize = () => {
+            const width = Number(stickerWidthInput.value);
+            const height = Number(stickerHeightInput.value);
+            if (!stickerWidthInput.validity.valid || !stickerHeightInput.validity.valid) return;
+
+            document.documentElement.style.setProperty("--sticker-width", `${width}mm`);
+            document.documentElement.style.setProperty("--sticker-height", `${height}mm`);
+            localStorage.setItem("purchaseStickerSize", JSON.stringify({ width, height }));
+        };
+
+        stickerWidthInput.addEventListener("input", applyStickerSize);
+        stickerHeightInput.addEventListener("input", applyStickerSize);
+        document.getElementById("reset-sticker-size").addEventListener("click", () => {
+            stickerWidthInput.value = defaultStickerSize.width;
+            stickerHeightInput.value = defaultStickerSize.height;
+            applyStickerSize();
+        });
+        applyStickerSize();
+    </script>
 </body>
 </html>

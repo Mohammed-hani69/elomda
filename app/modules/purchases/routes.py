@@ -23,7 +23,7 @@ from app.modules.purchases.models import (
     SupplierPayment,
 )
 from app.modules.purchases.services import PurchaseError, PurchaseService
-from app.modules.inventory.services import InventoryError
+from app.modules.inventory.services import InventoryError, InventoryService
 from app.modules.suppliers.models import Supplier
 from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
 from app.modules.treasury.services import TreasuryError, TreasuryService
@@ -557,21 +557,38 @@ def print_invoice_barcodes(invoice_id):
         return redirect(url_for("purchases.invoices"))
 
     labels = []
-    seen = set()
     changed = False
-    for item in invoice.items:
-        key = (item.product_id, item.unit_id)
-        if key in seen:
-            continue
-        seen.add(key)
-        barcode, barcode_changed = ensure_product_barcode(item.product, item.unit_id)
-        changed = changed or barcode_changed
-        labels.append({
-            "product": item.product,
-            "unit": item.unit,
-            "barcode": barcode.barcode,
-            "bars": bars_for_text(barcode.barcode),
-        })
+    try:
+        for item in invoice.items:
+            piece_quantity = InventoryService.get_base_quantity(
+                item.product_id,
+                item.unit_id,
+                item.quantity,
+            )
+            if piece_quantity != piece_quantity.to_integral_value():
+                raise PurchaseError(
+                    f"كمية {item.product.name} بعد تحويلها إلى الوحدة الأساسية ليست عددًا صحيحًا"
+                )
+            quantity = int(piece_quantity)
+            if quantity <= 0:
+                raise PurchaseError(f"كمية {item.product.name} لا تحتوي على قطع قابلة لطباعة الباركود")
+
+            barcode, barcode_changed = ensure_product_barcode(
+                item.product,
+                item.product.base_unit_id,
+            )
+            changed = changed or barcode_changed
+            labels.append({
+                "product": item.product,
+                "unit": item.product.base_unit,
+                "barcode": barcode.barcode,
+                "bars": bars_for_text(barcode.barcode),
+                "quantity": quantity,
+            })
+    except (InventoryError, PurchaseError) as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
 
     if changed:
         db.session.commit()

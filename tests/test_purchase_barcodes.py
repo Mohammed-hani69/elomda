@@ -1,0 +1,129 @@
+import unittest
+from decimal import Decimal
+
+from app import create_app
+from app.extensions import db
+from app.modules.branches.models import Branch, Warehouse
+from app.modules.products.models import Product, ProductBarcode, ProductUnit
+from app.modules.purchases.models import PurchaseInvoice, PurchaseInvoiceItem
+from app.modules.suppliers.models import Supplier
+from app.modules.units.models import Unit
+from app.modules.users.models import Permission, Role, User
+
+
+class TestConfig:
+    TESTING = True
+    SECRET_KEY = "test-only-secret"
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SESSION_COOKIE_SECURE = False
+
+
+class PurchaseBarcodePrintTests(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app(TestConfig)
+        self.app_context = self.app.app_context()
+        self.app_context.push()
+        db.create_all()
+
+        permission = Permission(code="purchases.view", name="View purchases", is_active=True)
+        role = Role(code="purchase-viewer", name="Purchase viewer", is_active=True)
+        role.permissions.append(permission)
+        user = User(username="barcode-viewer", full_name="Barcode Viewer", is_active=True)
+        user.set_password("test-password")
+        user.roles.append(role)
+
+        branch = Branch(code="BR-BARCODE", name="Barcode branch", is_active=True)
+        piece = Unit(code="PCS-BARCODE", name="قطعة", decimal_places=0, is_active=True)
+        carton = Unit(code="CTN-BARCODE", name="كرتونة", decimal_places=0, is_active=True)
+        supplier = Supplier(code="SUP-BARCODE", name="Barcode supplier", is_active=True)
+        db.session.add_all([user, branch, piece, carton, supplier])
+        db.session.flush()
+
+        warehouse = Warehouse(
+            code="WH-BARCODE",
+            name="Barcode warehouse",
+            branch_id=branch.id,
+            is_active=True,
+        )
+        product = Product(
+            code="PROD-BARCODE",
+            name="Blanket",
+            base_unit_id=piece.id,
+            is_active=True,
+        )
+        db.session.add_all([warehouse, product])
+        db.session.flush()
+        db.session.add_all([
+            ProductUnit(
+                product_id=product.id,
+                unit_id=piece.id,
+                conversion_factor=Decimal("1"),
+                is_base_unit=True,
+                is_purchase_unit=False,
+                is_sale_unit=True,
+            ),
+            ProductUnit(
+                product_id=product.id,
+                unit_id=carton.id,
+                conversion_factor=Decimal("10"),
+                is_base_unit=False,
+                is_purchase_unit=True,
+                is_sale_unit=False,
+            ),
+        ])
+        invoice = PurchaseInvoice(
+            reference="PINV-BARCODE",
+            supplier_id=supplier.id,
+            warehouse_id=warehouse.id,
+            payment_type="credit",
+            status="approved",
+            total_amount=Decimal("500"),
+            created_by_id=user.id,
+        )
+        db.session.add(invoice)
+        db.session.flush()
+        db.session.add(PurchaseInvoiceItem(
+            purchase_invoice_id=invoice.id,
+            product_id=product.id,
+            unit_id=carton.id,
+            quantity=Decimal("5"),
+            received_quantity=Decimal("5"),
+            unit_cost=Decimal("100"),
+            discount_amount=Decimal("0"),
+            tax_amount=Decimal("0"),
+            line_total=Decimal("500"),
+        ))
+        db.session.commit()
+
+        self.invoice_id = invoice.id
+        self.product_id = product.id
+        self.piece_unit_id = piece.id
+        self.client = self.app.test_client()
+        response = self.client.post(
+            "/login",
+            data={"username": "barcode-viewer", "password": "test-password"},
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def tearDown(self):
+        db.session.remove()
+        db.drop_all()
+        self.app_context.pop()
+
+    def test_invoice_prints_one_base_unit_label_per_piece(self):
+        response = self.client.get(
+            f"/purchases/invoices/{self.invoice_id}/print-barcodes"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data.count(b'class="print-label"'), 50)
+        barcode = ProductBarcode.query.filter_by(
+            product_id=self.product_id,
+            unit_id=self.piece_unit_id,
+        ).one()
+        self.assertEqual(response.data.count(barcode.barcode.encode()), 100)
+
+
+if __name__ == "__main__":
+    unittest.main()
