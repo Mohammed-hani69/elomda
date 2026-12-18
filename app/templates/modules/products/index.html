@@ -27,13 +27,13 @@
                 </form>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>المنتج</th><th>رمز المنتج</th><th>الماركة</th><th>الوحدة الأساسية</th><th>وحدة الشراء</th><th>تكلفة الوحدة الأساسية</th><th>آخر تكلفة شراء</th><th>سعر البيع</th><th>الحد الأدنى</th><th>الباركود</th><th>الحالة</th><th>الوصف</th><th>الإجراء</th></tr></thead>
+                        <thead><tr><th>المنتج</th><th>رمز المنتج</th><th>الكمية المتاحة</th><th>الوحدة الأساسية</th><th>وحدة الشراء</th><th>تكلفة الوحدة الأساسية</th><th>آخر تكلفة شراء</th><th>سعر البيع</th><th>الحد الأدنى</th><th>الباركود</th><th>الحالة</th><th>الإجراء</th></tr></thead>
                         <tbody id="product-table-body">
                         {% for product in products %}
                         <tr data-search="{{ product.name }} {{ product.code }} {{ product.barcodes|map(attribute='barcode')|join(' ') }}">
                             <td><a class="product-name-link" href="{{ url_for('products.detail', product_id=product.id) }}"><span class="product-thumbnail">{{ product.name[0] }}</span><strong>{{ product.name }}</strong></a></td>
                             <td><span class="tag code-tag">{{ product.code }}</span></td>
-                            <td>{{ product.brand.name if product.brand else '-' }}</td>
+                            <td>{{ available_quantities.get(product.id, 0)|number }}</td>
                             <td>{{ product.base_unit.name }}</td>
                             <td>{{ purchase_data[product.id].unit_name }}</td>
                             <td>{{ product.cost_price|number }}</td>
@@ -42,10 +42,9 @@
                             <td>{{ product.minimum_stock|number }}</td>
                             <td>{{ product.barcodes|map(attribute='barcode')|join('، ') or '-' }}</td>
                             <td><span class="status {{ 'active' if product.is_active else 'inactive' }}">{{ 'نشط' if product.is_active else 'معطل' }}</span></td>
-                            <td>{{ product.description or '-' }}</td>
                             <td class="row-actions"><a class="table-action" href="{{ url_for('products.detail', product_id=product.id) }}">عرض</a>{% if current_user and 'products.edit' in current_user.permissions %}<a class="table-action" href="{{ url_for('products.edit', product_id=product.id) }}">تعديل</a>{% endif %}</td>
                         </tr>
-                        {% else %}<tr><td colspan="13"><div class="empty-state">لا توجد منتجات</div></td></tr>{% endfor %}
+                        {% else %}<tr><td colspan="12"><div class="empty-state">لا توجد منتجات</div></td></tr>{% endfor %}
                         </tbody>
                     </table>
                 </div>

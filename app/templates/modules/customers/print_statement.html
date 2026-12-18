@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>كشف حساب {{ customer.name }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/sales/print.css') }}">
+    <style>
+        .statement-totals { display: grid; width: 87mm; gap: 2mm; }
+        .statement-totals > div { display: flex; justify-content: space-between; gap: 5mm; }
+        .statement-totals span { color: var(--muted); font-size: 8.5pt; }
+        .statement-totals strong { font-size: 9pt; font-weight: 600; }
+        .statement-totals .grand-total { margin-top: 1mm; padding: 3mm 4mm; border: 1px solid rgba(var(--brand-primary-rgb), .17); border-radius: 2.5mm; background: linear-gradient(100deg, rgba(var(--brand-primary-rgb), .09), rgba(var(--brand-accent-rgb), .09)); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .statement-totals .grand-total span, .statement-totals .grand-total strong { color: var(--brand-primary); font-size: 11pt; font-weight: 700; }
+        .statement-totals .debit-total strong { color: var(--brand-primary); }
+        .statement-totals .credit-total strong { color: #16845B; }
+        .statement-reference { direction: ltr; }
+        @media (max-width: 700px) { .statement-totals { width: 100%; } }
+    </style>
+</head>
+<body>
+    <div class="print-actions">
+        <a href="{{ url_for('customers.detail', customer_id=customer.id) }}">العودة للعميل</a>
+        <button type="button" onclick="window.print()">طباعة الكشف</button>
+    </div>
+    <main class="purchase-invoice">
+        <header class="invoice-header">
+            <div class="invoice-brand">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
+                <div><strong>ELOMDA</strong><span>نظام إدارة موارد المؤسسة</span></div>
+            </div>
+            <div class="invoice-title">
+                <span>مستند حسابات</span>
+                <h1>كشف حساب عميل</h1>
+                <strong class="invoice-reference">{{ customer.code }}</strong>
+            </div>
+        </header>
+
+        <section class="invoice-info">
+            <div><span>اسم العميل</span><strong>{{ customer.name }}</strong></div>
+            <div><span>رمز العميل</span><strong>{{ customer.code }}</strong></div>
+            <div><span>نوع العميل</span><strong>{{ {'hotel':'فندق','restaurant':'مطعم','company':'شركة','individual':'فرد','other':'أخرى'}.get(customer.customer_type, customer.customer_type) }}</strong></div>
+            <div><span>الهاتف</span><strong>{{ customer.phone or '-' }}</strong></div>
+            <div><span>الرقم الضريبي</span><strong>{{ customer.tax_number or '-' }}</strong></div>
+            <div><span>تاريخ إصدار الكشف</span><strong>{{ statement_date.strftime('%Y-%m-%d') }}</strong></div>
+        </section>
+
+        <section class="items-section">
+            <div class="section-title"><span></span><h2>حركة الحساب</h2></div>
+            <table>
+                <thead>
+                    <tr><th>#</th><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in statement_rows %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ row.transaction.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td class="statement-reference">{{ row.transaction.reference }}</td>
+                        <td class="item-name">{{ row.transaction.description or row.transaction.transaction_type }}</td>
+                        <td>{{ row.transaction.debit_amount|number }}</td>
+                        <td>{{ row.transaction.credit_amount|number }}</td>
+                        <td class="item-total">{{ row.balance|number }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="empty-row">لا توجد معاملات مسجلة في كشف الحساب</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <footer class="invoice-footer">
+            <div class="invoice-count"><span>عدد الحركات</span><strong>{{ statement_rows|length }}</strong></div>
+            <div class="statement-totals">
+                <div class="debit-total"><span>إجمالي المدين</span><strong>{{ debit_total|number }}</strong></div>
+                <div class="credit-total"><span>إجمالي الدائن</span><strong>{{ credit_total|number }}</strong></div>
+                <div class="grand-total"><span>الرصيد الختامي</span><strong>{{ balance|number }}</strong></div>
+            </div>
+        </footer>
+        <div class="invoice-signatures">
+            <div><span>العميل</span></div>
+            <div><span>المحاسب</span></div>
+            <div><span>اعتماد الإدارة</span></div>
+        </div>
+        <div class="invoice-note">تم إنشاء هذا المستند بواسطة نظام ELOMDA ERP</div>
+    </main>
+</body>
+</html>

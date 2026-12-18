@@ -3,8 +3,9 @@ from sqlalchemy import func
 
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
+from app.modules.inventory.models import StockBalance
 from app.modules.products.barcode_service import bars_for_text
-from app.modules.products.models import Brand, Product, ProductBarcode
+from app.modules.products.models import Product, ProductBarcode
 from app.modules.products.services import ProductService
 from app.modules.purchases.models import PurchaseInvoiceItem, PurchaseOrderItem
 
@@ -29,7 +30,30 @@ def index():
 
     products = query.order_by(Product.name.asc()).all()
     purchase_data = product_purchase_data(products)
-    return render_template("modules/products/index.html", products=products, purchase_data=purchase_data, search=search)
+    available_quantities = product_available_quantities(products)
+    return render_template(
+        "modules/products/index.html",
+        products=products,
+        purchase_data=purchase_data,
+        available_quantities=available_quantities,
+        search=search,
+    )
+
+
+def product_available_quantities(products):
+    product_ids = [product.id for product in products]
+    if not product_ids:
+        return {}
+
+    return {
+        product_id: quantity
+        for product_id, quantity in db.session.query(
+            StockBalance.product_id,
+            func.coalesce(func.sum(StockBalance.available_quantity), 0),
+        ).filter(
+            StockBalance.product_id.in_(product_ids)
+        ).group_by(StockBalance.product_id).all()
+    }
 
 
 def product_purchase_data(products):
@@ -103,8 +127,6 @@ def edit(product_id):
     if product is None:
         abort(404)
 
-    brands = Brand.query.filter_by(is_active=True).order_by(Brand.name.asc()).all()
-
     if request.method == "POST":
         try:
             ProductService.update_product(product, request.form)
@@ -113,7 +135,14 @@ def edit(product_id):
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
 
-    return render_template("modules/products/form.html", product=product, brands=brands)
+    purchase_data = product_purchase_data([product])[product.id]
+    available_quantity = product_available_quantities([product]).get(product.id, 0)
+    return render_template(
+        "modules/products/form.html",
+        product=product,
+        purchase_data=purchase_data,
+        available_quantity=available_quantity,
+    )
 
 
 @products_bp.route("/<int:product_id>/toggle", methods=["POST"])

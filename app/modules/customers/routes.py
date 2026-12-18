@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -125,4 +126,12 @@ def statement(customer_id):
         running_balance += transaction.debit_amount - transaction.credit_amount
         statement_rows.append({"transaction": transaction, "balance": running_balance})
 
-    return render_template("modules/customers/statement.html", customer=customer, statement_rows=statement_rows, balance=running_balance)
+    return render_template(
+        "modules/customers/print_statement.html",
+        customer=customer,
+        statement_rows=statement_rows,
+        balance=running_balance,
+        debit_total=sum((row["transaction"].debit_amount for row in statement_rows), Decimal("0")),
+        credit_total=sum((row["transaction"].credit_amount for row in statement_rows), Decimal("0")),
+        statement_date=datetime.now(),
+    )

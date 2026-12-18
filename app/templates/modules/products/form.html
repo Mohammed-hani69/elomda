@@ -14,35 +14,77 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
-            <div class="page-heading"><div><p class="page-eyebrow">إدارة المنتجات</p><h1>تعديل منتج</h1></div><a class="secondary-button" href="{{ url_for('products.index') }}">العودة للقائمة</a></div>
-            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+            <div class="page-heading">
+                <div><p class="page-eyebrow">إدارة المنتجات</p><h1>تعديل منتج</h1></div>
+                <a class="secondary-button" href="{{ url_for('products.index') }}">العودة للقائمة</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
 
-            <form class="panel form-panel product-form soft-form" method="post" enctype="multipart/form-data">
+            <form class="panel form-panel product-form soft-form" method="post">
                 <div class="soft-card-group">
-                    <div class="soft-card">
-                        <div class="soft-card-header"><span class="soft-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></span><div><h2>بيانات المنتج</h2><p class="soft-card-desc">أدخل معلومات المنتج الأساسية</p></div></div>
-                        <div class="form-grid">
-                            <div class="form-field"><label for="name">اسم المنتج</label><input id="name" name="name" value="{{ product.name if product else '' }}" required></div>
-                            <div class="form-field"><label for="code">رمز SKU</label><input id="code" name="code" value="{{ product.code if product else '' }}" required></div>
-                            <div class="form-field"><label for="brand_id">الماركة</label><select id="brand_id" name="brand_id"><option value="">بدون ماركة</option>{% for brand in brands %}<option value="{{ brand.id }}" {% if product and product.brand_id == brand.id %}selected{% endif %}>{{ brand.name }}</option>{% endfor %}</select></div>
-                            <div class="form-field"><label for="brand_name">ماركة جديدة</label><input id="brand_name" name="brand_name" placeholder="اسم ماركة أخرى"></div>
+                    <section class="soft-card">
+                        <div class="soft-card-header">
+                            <span class="soft-card-icon" aria-hidden="true">▦</span>
+                            <div><h2>بيانات المنتج</h2><p class="soft-card-desc">الاسم والوحدات والكمية المتاحة حاليًا</p></div>
                         </div>
-                    </div>
-                    <div class="soft-card">
-                        <div class="soft-card-header"><span class="soft-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M16 8.5c-.8-.8-2-1.2-3.5-1.2-1.8 0-3 .8-3 2s1.2 1.8 3 2.2 3 1 3 2.3-1.2 2.2-3.2 2.2c-1.4 0-2.7-.5-3.5-1.4M12 5.5v13"/></svg></span><div><h2>الأسعار والمخزون</h2><p class="soft-card-desc">حدد الأسعار وحد الأمان للمخزون</p></div></div>
                         <div class="form-grid">
-                            <div class="form-field"><label for="cost_price">سعر الشراء الأولي</label><input id="cost_price" name="cost_price" type="number" step="0.0001" min="0" value="{{ product.cost_price if product else '0' }}"></div>
-                            <div class="form-field"><label for="sale_price">سعر البيع الأولي</label><input id="sale_price" name="sale_price" type="number" step="0.0001" min="0" value="{{ product.sale_price if product else '0' }}"></div>
-                            <div class="form-field"><label for="minimum_stock">الحد الأدنى للمخزون</label><input id="minimum_stock" name="minimum_stock" type="number" step="0.000001" min="0" value="{{ product.minimum_stock if product else '0' }}"></div>
+                            <div class="form-field">
+                                <label for="name">اسم المنتج</label>
+                                <input id="name" name="name" value="{{ product.name }}" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="available_quantity">الكمية المتاحة</label>
+                                <input id="available_quantity" value="{{ available_quantity|number }}" readonly>
+                            </div>
+                            <div class="form-field">
+                                <label for="base_unit">الوحدة الأساسية</label>
+                                <input id="base_unit" value="{{ product.base_unit.name }}" readonly>
+                            </div>
+                            <div class="form-field">
+                                <label for="purchase_unit">وحدة الشراء</label>
+                                <input id="purchase_unit" value="{{ purchase_data.unit_name }}" readonly>
+                            </div>
                         </div>
-                    </div>
-                    <div class="soft-card">
-                        <div class="soft-card-header"><span class="soft-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M6 5v14M10 5v14M13 5v14M17 5v14M21 5v14"/></svg></span><div><h2>الباركود</h2><p class="soft-card-desc">يتم إنشاء باركود رئيسي تلقائيًا عند حفظ المنتج</p></div></div>
-                        <p class="form-help">لا يحتاج إدخالًا يدويًا.</p>
-                    </div>
+                        <p class="form-help">الكمية والوحدات مرتبطة بحركات المخزون والمشتريات، وتُعرض هنا دون تعديل.</p>
+                    </section>
+
+                    <section class="soft-card">
+                        <div class="soft-card-header">
+                            <span class="soft-card-icon" aria-hidden="true">ج.م</span>
+                            <div><h2>الأسعار والحد الأدنى</h2><p class="soft-card-desc">حدّث أسعار المنتج وتنبيه المخزون</p></div>
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="cost_price">تكلفة الوحدة الأساسية</label>
+                                <input id="cost_price" name="cost_price" type="number" step="0.0001" min="0" value="{{ product.cost_price }}" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="latest_purchase_cost">آخر تكلفة شراء</label>
+                                <input id="latest_purchase_cost" value="{{ purchase_data.unit_cost|number }}" readonly>
+                            </div>
+                            <div class="form-field">
+                                <label for="sale_price">سعر البيع</label>
+                                <input id="sale_price" name="sale_price" type="number" step="0.0001" min="0" value="{{ product.sale_price }}" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="minimum_stock">الحد الأدنى للمخزون</label>
+                                <input id="minimum_stock" name="minimum_stock" type="number" step="0.000001" min="0" value="{{ product.minimum_stock }}" required>
+                            </div>
+                        </div>
+                        <p class="form-help">آخر تكلفة شراء تُحدّث تلقائيًا من مستندات الشراء.</p>
+                    </section>
                 </div>
-                {% if product %}<label class="active-check"><input type="checkbox" name="is_active" {% if product.is_active %}checked{% endif %}> منتج نشط</label>{% endif %}
-                <div class="form-actions soft-form-actions"><button class="primary-button soft-btn" type="submit">حفظ المنتج</button><a class="secondary-button soft-btn" href="{{ url_for('products.index') }}">إلغاء</a></div>
+
+                <label class="active-check">
+                    <input type="checkbox" name="is_active" {% if product.is_active %}checked{% endif %}>
+                    منتج نشط
+                </label>
+                <div class="form-actions soft-form-actions">
+                    <button class="primary-button soft-btn" type="submit">حفظ المنتج</button>
+                    <a class="secondary-button soft-btn" href="{{ url_for('products.index') }}">إلغاء</a>
+                </div>
             </form>
         </main>
     </div>
