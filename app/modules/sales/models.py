@@ -156,7 +156,10 @@ class CustomerPayment(db.Model):
     reference = db.Column(db.String(100), nullable=False, unique=True)
     customer_id = db.Column(db.Integer, db.ForeignKey("customers.id", ondelete="RESTRICT"), nullable=False)
     sales_invoice_id = db.Column(db.Integer, db.ForeignKey("sales_invoices.id", ondelete="SET NULL"), nullable=True)
+    treasury_voucher_id = db.Column(db.Integer, db.ForeignKey("treasury_vouchers.id", ondelete="RESTRICT"), nullable=True, unique=True)
     amount = db.Column(db.Numeric(18, 4), nullable=False)
+    balance_before = db.Column(db.Numeric(18, 4), nullable=True)
+    balance_after = db.Column(db.Numeric(18, 4), nullable=True)
     payment_method = db.Column(db.String(30), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="posted")
     notes = db.Column(db.String(255), nullable=True)
@@ -165,9 +168,29 @@ class CustomerPayment(db.Model):
 
     customer = db.relationship("Customer")
     sales_invoice = db.relationship("SalesInvoice")
+    treasury_voucher = db.relationship("TreasuryVoucher")
+    allocations = db.relationship("CustomerPaymentAllocation", back_populates="payment", cascade="all, delete-orphan")
     created_by = db.relationship("User")
 
     __table_args__ = (CheckConstraint("amount > 0", name="ck_customer_payments_amount"),)
+
+
+class CustomerPaymentAllocation(db.Model):
+    __tablename__ = "customer_payment_allocations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    payment_id = db.Column(db.Integer, db.ForeignKey("customer_payments.id", ondelete="CASCADE"), nullable=False)
+    sales_invoice_id = db.Column(db.Integer, db.ForeignKey("sales_invoices.id", ondelete="RESTRICT"), nullable=False)
+    amount = db.Column(db.Numeric(18, 4), nullable=False)
+
+    payment = db.relationship("CustomerPayment", back_populates="allocations")
+    sales_invoice = db.relationship("SalesInvoice")
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_customer_payment_allocations_amount"),
+        UniqueConstraint("payment_id", "sales_invoice_id", name="uq_customer_payment_allocations_invoice"),
+        Index("ix_customer_payment_allocations_invoice_id", "sales_invoice_id"),
+    )
 
 
 class SalesReturn(db.Model):

@@ -69,7 +69,7 @@ class AccountingService:
         return entry
 
     @staticmethod
-    def approve_entry(entry, approved_by_id):
+    def approve_entry(entry, approved_by_id, commit=True):
         if entry.status == "approved":
             return entry
         if entry.status == "reversed":
@@ -85,7 +85,8 @@ class AccountingService:
         entry.status = "approved"
         entry.approved_by_id = approved_by_id
         entry.approved_at = datetime.now(timezone.utc)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return entry
 
     @staticmethod

@@ -21,7 +21,7 @@ class TreasuryService:
         return amount
 
     @staticmethod
-    def approve_voucher(voucher, approved_by_id):
+    def approve_voucher(voucher, approved_by_id, commit=True):
         if voucher.status == "approved":
             return voucher
         if voucher.status == "cancelled":
@@ -55,10 +55,11 @@ class TreasuryService:
             lines=lines,
             created_by_id=approved_by_id,
         )
-        AccountingService.approve_entry(entry, approved_by_id)
+        AccountingService.approve_entry(entry, approved_by_id, commit=commit)
         voucher.status = "approved"
         voucher.approved_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return voucher
 
     @staticmethod

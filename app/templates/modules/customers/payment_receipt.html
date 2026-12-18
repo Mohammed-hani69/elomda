@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>سند قبض {{ payment.reference }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/customers/payment_receipt.css') }}">
+</head>
+<body>
+    <div class="receipt-actions">
+        <a href="{{ url_for('customers.detail', customer_id=customer.id) }}">العودة لملف العميل</a>
+        <button type="button" onclick="window.print()">طباعة سند القبض</button>
+    </div>
+    <main class="receipt-paper">
+        <div class="receipt-cutline" aria-hidden="true"><span>قص من هنا</span></div>
+        <header class="receipt-header">
+            <div class="receipt-brand">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
+                <div><strong>ELOMDA</strong><span>نظام إدارة موارد المؤسسة</span></div>
+            </div>
+            <div class="receipt-title">
+                <span>مستند تحصيل رسمي</span>
+                <h1>سند قبض</h1>
+                <strong>{{ payment.reference }}</strong>
+            </div>
+        </header>
+
+        <section class="receipt-parties">
+            <div><span>استلمنا من السيد / الشركة</span><strong>{{ customer.name }}</strong></div>
+            <div><span>رمز العميل</span><strong>{{ customer.code }}</strong></div>
+            <div><span>تاريخ ووقت التحصيل</span><strong>{{ payment.payment_date.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+            <div>
+                <span>طريقة ومكان الاستلام</span>
+                <strong>
+                    {% if payment.treasury_voucher and payment.treasury_voucher.cashbox %}
+                    نقدي - {{ payment.treasury_voucher.cashbox.name }}
+                    {% elif payment.treasury_voucher and payment.treasury_voucher.bank_account %}
+                    تحويل بنكي - {{ payment.treasury_voucher.bank_account.name }}
+                    {% else %}
+                    {{ payment.payment_method }}
+                    {% endif %}
+                </strong>
+            </div>
+        </section>
+
+        <section class="receipt-amount">
+            <span>مبلغ الدفعة المستلمة</span>
+            <strong>{{ payment.amount|number }} <small>جنيه مصري</small></strong>
+        </section>
+
+        <section class="receipt-allocation">
+            <div class="receipt-section-title"><span></span><h2>توزيع الدفعة على الفواتير الأقدم</h2></div>
+            <table>
+                <thead><tr><th>رقم الفاتورة</th><th>تاريخ الفاتورة</th><th>المبلغ المسدد</th></tr></thead>
+                <tbody>
+                    {% for allocation in payment.allocations|sort(attribute='sales_invoice.created_at') %}
+                    <tr>
+                        <td>{{ allocation.sales_invoice.reference }}</td>
+                        <td>{{ allocation.sales_invoice.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ allocation.amount|number }} ج.م</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3">لا توجد فواتير مرتبطة بهذا السند</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="receipt-balances">
+            <div><span>رصيد العميل قبل الدفعة</span><strong>{{ payment.balance_before|number if payment.balance_before is not none else '-' }} ج.م</strong></div>
+            <div class="receipt-balance-after"><span>الرصيد بعد الدفعة</span><strong>{{ payment.balance_after|number if payment.balance_after is not none else '-' }} ج.م</strong></div>
+        </section>
+
+        {% if payment.notes %}<p class="receipt-notes"><strong>ملاحظات:</strong> {{ payment.notes }}</p>{% endif %}
+        <footer class="receipt-footer">
+            <div class="receipt-signature"><span>توقيع المستلم</span></div>
+            <div class="receipt-thanks"><strong>شكرًا لتعاملكم معنا</strong><span>هذا السند صادر آليًا من نظام ELOMDA ERP</span></div>
+            <div class="receipt-signature"><span>توقيع العميل</span></div>
+        </footer>
+    </main>
+</body>
+</html>

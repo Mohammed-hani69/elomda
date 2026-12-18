@@ -18,6 +18,9 @@
                 </div>
                 <div class="page-actions">
                     <a class="secondary-button" href="{{ url_for('customers.index') }}">القائمة</a>
+                    {% if current_user and 'sales.collect' in current_user.permissions and summary.balance > 0 %}
+                    <a class="primary-button" href="{{ url_for('customers.create_payment', customer_id=customer.id) }}">تسجيل دفعة</a>
+                    {% endif %}
                     {% if current_user and 'customers.edit' in current_user.permissions %}
                     <a class="secondary-button" href="{{ url_for('customers.edit', customer_id=customer.id) }}">تعديل البيانات</a>
                     {% endif %}
@@ -103,7 +106,7 @@
                 </div>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>المستند</th></tr></thead>
                         <tbody>
                             {% for transaction in transactions %}
                             <tr>
@@ -112,9 +115,14 @@
                                 <td>{{ transaction.description or transaction.transaction_type }}</td>
                                 <td>{{ transaction.debit_amount|number }}</td>
                                 <td>{{ transaction.credit_amount|number }}</td>
+                                <td>
+                                    {% if transaction.source_type == 'customer_payment' and transaction.source_id and current_user and 'sales.collect' in current_user.permissions %}
+                                    <a class="table-action" href="{{ url_for('customers.payment_receipt', customer_id=customer.id, payment_id=transaction.source_id) }}">طباعة سند القبض</a>
+                                    {% else %}—{% endif %}
+                                </td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="5"><div class="empty-state">لا توجد معاملات مسجلة</div></td></tr>
+                            <tr><td colspan="6"><div class="empty-state">لا توجد معاملات مسجلة</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

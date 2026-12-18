@@ -1,13 +1,15 @@
 from datetime import datetime
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.customers.models import Customer, CustomerCategory, CustomerTransaction
-from app.modules.customers.services import CustomerService
+from app.modules.customers.services import CustomerPaymentService, CustomerService
+from app.modules.sales.models import CustomerPayment, SalesInvoice
+from app.modules.treasury.models import BankAccount, Cashbox
 
 
 customers_bp = Blueprint("customers", __name__, url_prefix="/customers")
@@ -73,8 +75,85 @@ def detail(customer_id):
         return redirect(url_for("customers.index"))
 
     transactions = CustomerTransaction.query.filter_by(customer_id=customer.id).order_by(CustomerTransaction.created_at.desc()).limit(200).all()
+    payments = CustomerPayment.query.filter_by(customer_id=customer.id).order_by(CustomerPayment.payment_date.desc()).limit(10).all()
     summary = CustomerService.account_summary(customer)
-    return render_template("modules/customers/detail.html", customer=customer, transactions=transactions, summary=summary)
+    return render_template(
+        "modules/customers/detail.html",
+        customer=customer,
+        transactions=transactions,
+        payments=payments,
+        summary=summary,
+    )
+
+
+@customers_bp.route("/<int:customer_id>/payments/new", methods=["GET", "POST"])
+@permission_required("sales.collect")
+def create_payment(customer_id):
+    customer = db.session.get(Customer, customer_id)
+    if customer is None:
+        abort(404)
+
+    if request.method == "POST":
+        try:
+            payment = CustomerPaymentService.register_payment(
+                customer=customer,
+                amount_value=request.form.get("amount"),
+                destination=request.form.get("destination"),
+                notes=request.form.get("notes", ""),
+                created_by_id=get_current_user().id,
+            )
+            flash("تم تسجيل الدفعة واعتماد سند القبض", "success")
+            return redirect(url_for(
+                "customers.payment_receipt",
+                customer_id=customer.id,
+                payment_id=payment.id,
+            ))
+        except (ValueError, TypeError) as error:
+            db.session.rollback()
+            flash(str(error), "error")
+
+    balance = CustomerService.account_summary(customer)["balance"]
+    invoices = SalesInvoice.query.filter(
+        SalesInvoice.customer_id == customer.id,
+        SalesInvoice.status.in_(("approved", "paid")),
+        SalesInvoice.total_amount > SalesInvoice.paid_amount,
+    ).order_by(SalesInvoice.created_at.asc(), SalesInvoice.id.asc()).all()
+    invoice_balance = sum(
+        (invoice.total_amount - invoice.paid_amount for invoice in invoices),
+        Decimal("0"),
+    )
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    return render_template(
+        "modules/customers/payment_form.html",
+        customer=customer,
+        balance=balance,
+        invoices=invoices,
+        invoice_balance=invoice_balance,
+        payment_limit=min(balance, invoice_balance),
+        cashboxes=cashboxes,
+        banks=banks,
+        form_amount=request.form.get("amount", ""),
+        form_destination=request.form.get("destination", ""),
+        form_notes=request.form.get("notes", ""),
+    )
+
+
+@customers_bp.route("/<int:customer_id>/payments/<int:payment_id>/print")
+@permission_required("sales.collect")
+def payment_receipt(customer_id, payment_id):
+    customer = db.session.get(Customer, customer_id)
+    payment = CustomerPayment.query.filter_by(
+        id=payment_id,
+        customer_id=customer_id,
+    ).first()
+    if customer is None or payment is None:
+        abort(404)
+    return render_template(
+        "modules/customers/payment_receipt.html",
+        customer=customer,
+        payment=payment,
+    )
 
 
 @customers_bp.route("/<int:customer_id>/edit", methods=["GET", "POST"])

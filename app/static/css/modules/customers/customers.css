@@ -78,6 +78,16 @@
 .customer-transactions .table-wrap { border-color: rgba(109,40,217,.13); }
 .customer-transactions th { color: #5420A8; background: rgba(109,40,217,.07); }
 .customer-transactions tbody tr:nth-child(even) { background: rgba(109,40,217,.025); }
+.payment-customer-hero { min-height: 130px; }
+.payment-outstanding { position: relative; z-index: 1; color: var(--primary); font-size: clamp(24px, 4vw, 34px); direction: ltr; }
+.payment-outstanding small { font-size: 13px; }
+.customer-payment-form { width: 100%; max-width: 1050px; }
+.customer-payment-form .customer-section-heading { margin-bottom: 2px; }
+.payment-allocation-section { min-width: 0; }
+.payment-allocation-section .table-wrap { border: 1px solid var(--border); border-radius: 9px; }
+.payment-audit-note { display: grid; gap: 4px; padding: 13px 15px; border: 1px dashed rgba(109,40,217,.28); border-radius: 10px; color: var(--text-secondary); background: rgba(109,40,217,.035); font-size: 12px; line-height: 1.7; }
+.payment-audit-note strong { color: var(--primary); font-size: 13px; }
+.customer-payment-form button:disabled { opacity: .55; cursor: not-allowed; }
 
 @media (max-width: 900px) { .customer-detail-grid { grid-template-columns: 1fr; } .customer-profile { grid-row: auto; } .customer-transactions { grid-column: auto; } }
 @media (max-width: 700px) { .customer-toolbar { flex-wrap: wrap; } .customer-summary-grid, .statement-summary { grid-template-columns: 1fr; } }

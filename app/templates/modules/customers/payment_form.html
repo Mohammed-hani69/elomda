@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}تسجيل دفعة عميل - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/customers/customers.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main customer-profile-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">تحصيل العملاء</p><h1>تسجيل دفعة</h1></div>
+                <a class="secondary-button" href="{{ url_for('customers.detail', customer_id=customer.id) }}">العودة لملف العميل</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <section class="customer-hero payment-customer-hero">
+                <div class="customer-hero-main">
+                    <div class="customer-avatar">{{ customer.name[0] }}</div>
+                    <div class="customer-identity">
+                        <div class="customer-identity-top"><span class="customer-code">{{ customer.code }}</span></div>
+                        <h2>{{ customer.name }}</h2>
+                        <p>رصيد العميل المستحق</p>
+                    </div>
+                </div>
+                <strong class="payment-outstanding">{{ balance|number }} <small>ج.م</small></strong>
+            </section>
+
+            <form class="panel form-panel customer-payment-form" method="post">
+                <section class="form-section">
+                    <div class="customer-section-heading">
+                        <span class="customer-section-icon customer-ledger-icon" aria-hidden="true">↓</span>
+                        <div><h2>بيانات التحصيل</h2><p>سيُوزّع المبلغ تلقائيًا على أقدم الفواتير المستحقة أولًا.</p></div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="amount">مبلغ الدفعة</label>
+                            <input id="amount" name="amount" type="number" step="0.0001" min="0.0001" max="{{ payment_limit }}" value="{{ form_amount }}" required {% if payment_limit <= 0 %}disabled{% endif %}>
+                            <small>أقصى مبلغ متاح للتحصيل: {{ payment_limit|number }} ج.م</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="destination">استلام المبلغ في</label>
+                            <select id="destination" name="destination" required {% if not cashboxes and not banks %}disabled{% endif %}>
+                                <option value="">اختر الخزينة أو البنك</option>
+                                {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}" {% if form_destination == 'cashbox:' ~ cashbox.id %}selected{% endif %}>{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}" {% if form_destination == 'bank:' ~ bank.id %}selected{% endif %}>{{ bank.name }}{% if bank.bank_name %} - {{ bank.bank_name }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                            </select>
+                            {% if not cashboxes and not banks %}<small>أضف خزينة أو حسابًا بنكيًا نشطًا قبل تسجيل التحصيل.</small>{% endif %}
+                        </div>
+                        <div class="form-field">
+                            <label for="notes">ملاحظات</label>
+                            <input id="notes" name="notes" value="{{ form_notes }}" maxlength="255" placeholder="ملاحظة اختيارية تظهر في سند القبض">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="form-section payment-allocation-section">
+                    <div class="customer-section-heading">
+                        <span class="customer-section-icon" aria-hidden="true">≋</span>
+                        <div><h2>الفواتير التي سيغطيها التحصيل</h2><p>يتم التوزيع حسب الأقدم تاريخًا، ويُحدّث المتبقي في كل فاتورة.</p></div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>الفاتورة</th><th>تاريخها</th><th>إجمالي الفاتورة</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+                            <tbody>
+                                {% for invoice in invoices %}
+                                <tr>
+                                    <td><span class="customer-transaction-reference">{{ invoice.reference }}</span></td>
+                                    <td>{{ invoice.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>{{ invoice.total_amount|number }}</td>
+                                    <td>{{ invoice.paid_amount|number }}</td>
+                                    <td><strong>{{ (invoice.total_amount - invoice.paid_amount)|number }}</strong></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5"><div class="empty-state">لا توجد فواتير مستحقة قابلة للتوزيع عليها.</div></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <div class="payment-audit-note">
+                    <strong>مراجعة الحسابات</strong>
+                    <span>لن يُقبل مبلغ أكبر من رصيد العميل أو إجمالي المتبقي على فواتيره. عند الحفظ يُسجّل قيد متوازن ويرتبط سند القبض بالخزينة أو البنك المختار.</span>
+                </div>
+                <div class="form-actions">
+                    <button class="primary-button" type="submit" {% if payment_limit <= 0 or (not cashboxes and not banks) %}disabled{% endif %}>حفظ الدفعة وإصدار سند قبض</button>
+                    <a class="secondary-button" href="{{ url_for('customers.detail', customer_id=customer.id) }}">إلغاء</a>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
