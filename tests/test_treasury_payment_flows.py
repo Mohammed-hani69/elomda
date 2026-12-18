@@ -8,8 +8,11 @@ from app.modules.branches.models import Branch, Warehouse
 from app.modules.expenses.models import Expense, ExpenseCategory, ExpensePayment
 from app.modules.purchases.models import PurchaseInvoice, SupplierPayment
 from app.modules.purchases.services import PurchaseService
+from app.modules.products.models import Product, ProductUnit
 from app.modules.suppliers.models import Supplier
 from app.modules.treasury.models import Cashbox, TreasuryVoucher
+from app.modules.treasury.services import TreasuryService
+from app.modules.units.models import Unit
 from app.modules.users.models import Permission, Role, User
 
 
@@ -32,6 +35,8 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
             Permission(code="treasury.view", name="View treasury", is_active=True),
             Permission(code="treasury.manage", name="Manage treasury", is_active=True),
             Permission(code="purchases.pay", name="Pay suppliers", is_active=True),
+            Permission(code="purchases.create", name="Create purchases", is_active=True),
+            Permission(code="purchases.approve", name="Approve purchases", is_active=True),
             Permission(code="expenses.view", name="View expenses", is_active=True),
             Permission(code="expenses.manage", name="Manage expenses", is_active=True),
         ]
@@ -148,6 +153,51 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
         self.assertEqual(
             sum((line.debit_amount for line in entry.lines), Decimal("0")),
             sum((line.credit_amount for line in entry.lines), Decimal("0")),
+        )
+
+    def test_cash_purchase_invoice_selects_account_and_deducts_its_balance_on_approval(self):
+        response = self.client.post(
+            "/purchases/invoices/new",
+            data={
+                "supplier_id": str(self.supplier_id),
+                "warehouse_id": str(db.session.get(PurchaseInvoice, self.invoice_id).warehouse_id),
+                "payment_type": "cash",
+                "destination": f"cashbox:{self.cashbox_id}",
+                "payment_method": "cash",
+                "product_names": "Invoice item",
+                "product_ids": "",
+                "unit_ids": "",
+                "unit_codes": "PCS",
+                "quantities": "2",
+                "unit_costs": "20",
+                "sale_prices": "30",
+                "minimum_stocks": "0",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        invoice = PurchaseInvoice.query.filter(
+            PurchaseInvoice.reference.like("PINV-%")
+        ).order_by(PurchaseInvoice.id.desc()).first()
+        self.assertEqual(invoice.payment_type, "cash")
+        self.assertEqual(invoice.paid_amount, Decimal("40.0000"))
+        self.assertEqual(invoice.cashbox_id, self.cashbox_id)
+        self.assertEqual(invoice.payment_method, "cash")
+        self.assertEqual(TreasuryVoucher.query.count(), 0)
+
+        approval = self.client.post(f"/purchases/invoices/{invoice.id}/approve")
+
+        self.assertEqual(approval.status_code, 302)
+        voucher = TreasuryVoucher.query.filter_by(reference=f"SUP-PAY-PAY-{invoice.reference}").one()
+        self.assertEqual(voucher.status, "approved")
+        self.assertEqual(voucher.voucher_type, "payment")
+        self.assertEqual(voucher.cashbox_id, self.cashbox_id)
+        self.assertEqual(
+            TreasuryService.destination_balances(
+                "cashbox",
+                [db.session.get(Cashbox, self.cashbox_id)],
+            )[self.cashbox_id],
+            Decimal("-40.0000"),
         )
 
     def test_purchase_invoice_advance_payment_does_not_increase_paid_amount_twice(self):

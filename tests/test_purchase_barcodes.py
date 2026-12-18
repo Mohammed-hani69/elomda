@@ -5,7 +5,12 @@ from app import create_app
 from app.extensions import db
 from app.modules.branches.models import Branch, Warehouse
 from app.modules.products.models import Product, ProductBarcode, ProductUnit
-from app.modules.purchases.models import PurchaseInvoice, PurchaseInvoiceItem
+from app.modules.purchases.models import (
+    PurchaseInvoice,
+    PurchaseInvoiceItem,
+    PurchaseOrder,
+    PurchaseOrderItem,
+)
 from app.modules.suppliers.models import Supplier
 from app.modules.units.models import Unit
 from app.modules.users.models import Permission, Role, User
@@ -94,9 +99,31 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
             tax_amount=Decimal("0"),
             line_total=Decimal("500"),
         ))
+        order = PurchaseOrder(
+            reference="PO-BARCODE",
+            supplier_id=supplier.id,
+            warehouse_id=warehouse.id,
+            status="approved",
+            total_amount=Decimal("200"),
+            created_by_id=user.id,
+        )
+        db.session.add(order)
+        db.session.flush()
+        db.session.add(PurchaseOrderItem(
+            purchase_order_id=order.id,
+            product_id=product.id,
+            unit_id=piece.id,
+            quantity=Decimal("20"),
+            received_quantity=Decimal("0"),
+            unit_cost=Decimal("10"),
+            discount_amount=Decimal("0"),
+            tax_amount=Decimal("0"),
+            line_total=Decimal("200"),
+        ))
         db.session.commit()
 
         self.invoice_id = invoice.id
+        self.order_id = order.id
         self.product_id = product.id
         self.piece_unit_id = piece.id
         self.client = self.app.test_client()
@@ -123,6 +150,15 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
             unit_id=self.piece_unit_id,
         ).one()
         self.assertEqual(response.data.count(barcode.barcode.encode()), 100)
+
+    def test_order_prints_one_label_for_each_ordered_piece(self):
+        response = self.client.get(
+            f"/purchases/orders/{self.order_id}/print-barcodes"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("20".encode(), response.data)
+        self.assertEqual(response.data.count(b'class="print-label"'), 20)
 
 
 if __name__ == "__main__":

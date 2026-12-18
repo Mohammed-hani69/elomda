@@ -332,21 +332,38 @@ def print_order_barcodes(order_id):
         return redirect(url_for("purchases.orders"))
 
     labels = []
-    seen = set()
     changed = False
-    for item in order.items:
-        key = (item.product_id, item.unit_id)
-        if key in seen:
-            continue
-        seen.add(key)
-        barcode, barcode_changed = ensure_product_barcode(item.product, item.unit_id)
-        changed = changed or barcode_changed
-        labels.append({
-            "product": item.product,
-            "unit": item.unit,
-            "barcode": barcode.barcode,
-            "bars": bars_for_text(barcode.barcode),
-        })
+    try:
+        for item in order.items:
+            piece_quantity = InventoryService.get_base_quantity(
+                item.product_id,
+                item.unit_id,
+                item.quantity,
+            )
+            if piece_quantity != piece_quantity.to_integral_value():
+                raise PurchaseError(
+                    f"كمية {item.product.name} بعد تحويلها إلى الوحدة الأساسية ليست عددًا صحيحًا"
+                )
+            quantity = int(piece_quantity)
+            if quantity <= 0:
+                raise PurchaseError(f"كمية {item.product.name} لا تحتوي على قطع قابلة لطباعة الباركود")
+
+            barcode, barcode_changed = ensure_product_barcode(
+                item.product,
+                item.product.base_unit_id,
+            )
+            changed = changed or barcode_changed
+            labels.append({
+                "product": item.product,
+                "unit": item.product.base_unit,
+                "barcode": barcode.barcode,
+                "bars": bars_for_text(barcode.barcode),
+                "quantity": quantity,
+            })
+    except (InventoryError, PurchaseError) as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return redirect(url_for("purchases.order_detail", order_id=order.id))
 
     if changed:
         db.session.commit()
@@ -446,7 +463,10 @@ def create_invoice():
             payment_method = None
             if paid_amount is None or paid_amount < 0:
                 raise PurchaseError("قيمة المدفوع غير صحيحة")
-            if paid_amount > 0:
+            payment_type = request.form.get("payment_type", "credit")
+            if payment_type not in {"cash", "credit"}:
+                raise PurchaseError("اختر نوع دفع صحيح")
+            if paid_amount > 0 or payment_type == "cash":
                 destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
                 payment_method = TreasuryService.validate_payment_method(request.form.get("payment_method"))
 
@@ -455,7 +475,7 @@ def create_invoice():
                 purchase_order_id=purchase_order_id,
                 supplier_id=supplier_id,
                 warehouse_id=warehouse_id,
-                payment_type=request.form.get("payment_type", "credit"),
+                payment_type=payment_type,
                 discount_amount=parse_decimal(request.form.get("discount_amount"), "0"),
                 extra_expenses=parse_decimal(request.form.get("extra_expenses"), "0"),
                 tax_amount=parse_decimal(request.form.get("tax_amount"), "0"),
@@ -515,8 +535,10 @@ def create_invoice():
 
             invoice.subtotal = subtotal
             invoice.total_amount = subtotal + (invoice.extra_expenses or 0) - (invoice.discount_amount or 0) + (invoice.tax_amount or 0)
-            if invoice.payment_type == "cash" and invoice.paid_amount != invoice.total_amount:
-                raise PurchaseError("يجب أن تكون دفعة الفاتورة النقدية مساوية للإجمالي")
+            if invoice.payment_type == "cash":
+                if invoice.paid_amount not in (Decimal("0"), invoice.total_amount):
+                    raise PurchaseError("يجب أن يكون المدفوع النقدي مساويًا لإجمالي الفاتورة")
+                invoice.paid_amount = invoice.total_amount
             if invoice.paid_amount > invoice.total_amount:
                 raise PurchaseError("المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة")
             db.session.commit()
