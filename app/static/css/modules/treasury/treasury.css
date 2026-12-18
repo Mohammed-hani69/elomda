@@ -12,9 +12,40 @@
 .treasury-list-panel tbody tr:nth-child(even) { background: rgba(109,40,217,.025); }
 .treasury-active-field { display: flex; align-items: center; gap: 9px; align-self: end; min-height: var(--control-height); color: var(--text-primary); font-size: 13px; font-weight: 600; }
 .treasury-active-field input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.treasury-period-filter { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; padding: 16px; }
+.treasury-period-filter .form-field { min-width: 180px; }
+.treasury-analytics-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.treasury-analytics-card { position: relative; min-width: 0; display: grid; align-content: center; gap: 6px; min-height: 132px; overflow: hidden; padding: 18px; border-color: rgba(109,40,217,.12); }
+.treasury-analytics-card::before { position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--primary); content: ""; }
+.treasury-analytics-card span { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.treasury-analytics-card strong { color: var(--text-primary); font-size: clamp(20px, 2.4vw, 28px); direction: ltr; text-align: right; overflow-wrap: anywhere; }
+.treasury-analytics-card strong small { font-size: 12px; }
+.treasury-analytics-card p { margin: 0; color: var(--text-secondary); font-size: 11px; }
+.treasury-total-balance::before { background: #5420A8; }
+.treasury-receipts::before { background: #16845B; }
+.treasury-receipts strong, .treasury-inflow-cell { color: #16845B; }
+.treasury-payments::before { background: #C84848; }
+.treasury-payments strong, .treasury-outflow-cell { color: #B42318; }
+.treasury-net-flow::before { background: #F47721; }
+.treasury-analytics-panel { margin-top: 0; }
+.treasury-balance-cell { font-weight: 700; white-space: nowrap; }
+.treasury-inflow-cell, .treasury-outflow-cell { font-weight: 600; white-space: nowrap; }
+.treasury-account-kind { display: inline-flex; padding: 4px 9px; border-radius: 20px; color: #5420A8; background: rgba(109,40,217,.08); font-size: 11px; font-weight: 600; }
+.treasury-kind-bank { color: #145A8D; background: rgba(20,90,141,.09); }
+.treasury-kind-wallet { color: #8A4B08; background: rgba(244,119,33,.12); }
+.treasury-transfer-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.treasury-transfer-summary article { display: grid; gap: 5px; padding: 13px 16px; border: 1px solid var(--border); border-radius: 9px; background: #fff; }
+.treasury-transfer-summary article span, .treasury-transfer-summary p { color: var(--text-secondary); font-size: 12px; }
+.treasury-transfer-summary article strong { font-size: 17px; }
+.treasury-transfer-summary p { grid-column: 1 / -1; margin: 0; }
+.treasury-dashboard-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
 @media (max-width: 700px) {
     .treasury-list-panel { padding: 14px; }
     .treasury-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .treasury-nav a { justify-content: center; text-align: center; }
+    .treasury-analytics-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .treasury-period-filter { align-items: stretch; flex-direction: column; }
+    .treasury-period-filter .form-field { min-width: 0; }
 }
+@media (max-width: 400px) { .treasury-analytics-cards { grid-template-columns: 1fr; } }

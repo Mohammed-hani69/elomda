@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}إنشاء طلب شراء - ELOMDA ERP{% endblock %}
+{% block title %}إنشاء فاتورة مشتريات - ELOMDA ERP{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
@@ -12,19 +12,28 @@
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
             <div class="page-heading">
-                <div><p class="page-eyebrow">المشتريات</p><h1>إنشاء طلب شراء</h1></div>
-                <a class="secondary-button" href="{{ url_for('purchases.orders') }}">العودة للقائمة</a>
+                <div><p class="page-eyebrow">المشتريات</p><h1>إنشاء فاتورة مشتريات</h1><small class="form-help">تُسجل الفاتورة والمخزون وحساب المورد تلقائيًا عند الاعتماد.</small></div>
+                <a class="secondary-button" href="{{ url_for('purchases.invoices') }}">العودة للقائمة</a>
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="notice {{ category }}">{{ message }}</div>
             {% endfor %}
             <form class="panel form-panel purchase-form" method="post">
                 <section class="form-section">
-                    <h2>بيانات الطلب</h2>
+                    <h2>بيانات الفاتورة</h2>
                     <div class="form-grid">
-                        <div class="form-field"><label for="purchase-reference">رقم الطلب</label><input id="purchase-reference" name="reference" value="{{ purchase_reference }}" readonly required><small class="form-help">يُنشأ الرقم تلقائيًا عند الحفظ.</small></div>
+                        <div class="form-field"><label for="purchase-reference">رقم الفاتورة</label><input id="purchase-reference" name="reference" value="{{ purchase_reference }}" readonly required><small class="form-help">يُنشأ الرقم تلقائيًا عند الحفظ.</small></div>
                         <div class="form-field"><label for="supplier-id">المورد</label><select id="supplier-id" name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
                         <div class="form-field"><label for="warehouse-id">المخزن المستلم</label><select id="warehouse-id" name="warehouse_id" required><option value="">اختر المخزن</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}">{{ warehouse.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="payment-type">نوع الدفع</label><select id="payment-type" name="payment_type" required><option value="credit">آجل</option><option value="cash">نقدي</option></select></div>
+                        <div class="form-field"><label for="paid-amount">المدفوع مقدمًا / الدفعة الجزئية</label><input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0"><small id="purchase-payment-hint" class="form-help">للدفع الآجل اترك المبلغ صفرًا؛ أدخل دفعة جزئية إذا تم الدفع للمورد.</small></div>
+                        <div class="form-field purchase-payment-destination" hidden><label for="purchase-destination">الدفع من الحساب</label><select id="purchase-destination" name="destination">
+                            <option value="">اختر الحساب المالي</option>
+                            {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
+                        </select></div>
+                        <div class="form-field purchase-payment-destination" hidden><label for="purchase-payment-method">طريقة الدفع</label><select id="purchase-payment-method" name="payment_method"><option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option></select></div>
                     </div>
                 </section>
                 <section class="form-section">
@@ -66,7 +75,7 @@
                         <div class="form-field"><label for="tax-amount">ضريبة المستند</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
                     </div>
                 </section>
-                <div class="form-actions"><button class="primary-button" type="submit">حفظ الطلب</button><a class="secondary-button" href="{{ url_for('purchases.orders') }}">إلغاء</a></div>
+                <div class="form-actions"><button class="primary-button" type="submit">حفظ الفاتورة</button><a class="secondary-button" href="{{ url_for('purchases.invoices') }}">إلغاء</a></div>
             </form>
         </main>
     </div>
@@ -74,4 +83,25 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/modules/purchases/purchases.js') }}" defer></script>
+<script>
+    const purchasePaidAmount = document.getElementById("paid-amount");
+    const purchasePaymentType = document.getElementById("payment-type");
+    const purchasePaymentFields = document.querySelectorAll(".purchase-payment-destination");
+    const purchaseDestination = document.getElementById("purchase-destination");
+    const purchasePaymentMethod = document.getElementById("purchase-payment-method");
+    const purchasePaymentHint = document.getElementById("purchase-payment-hint");
+    const updatePurchasePaymentFields = () => {
+        const isCash = purchasePaymentType.value === "cash";
+        const hasPayment = isCash || Number(purchasePaidAmount.value) > 0;
+        purchasePaymentFields.forEach((field) => { field.hidden = !hasPayment; });
+        purchaseDestination.required = hasPayment;
+        purchasePaymentMethod.required = hasPayment;
+        purchasePaymentHint.textContent = isCash
+            ? "سيُسجل إجمالي الفاتورة كمدفوع من الحساب المحدد عند الاعتماد."
+            : "للدفع الآجل اترك المبلغ صفرًا؛ أدخل دفعة جزئية إذا تم الدفع للمورد.";
+    };
+    purchasePaidAmount.addEventListener("input", updatePurchasePaymentFields);
+    purchasePaymentType.addEventListener("change", updatePurchasePaymentFields);
+    updatePurchasePaymentFields();
+</script>
 {% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}ملخص الخزينة والبنوك - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/treasury/treasury.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main treasury-page-main">
+            {% include "modules/treasury/_nav.html" %}
+            <div class="page-heading">
+                <div><p class="page-eyebrow">الخزينة والبنوك</p><h1>الملخص والتحليلات</h1><p class="form-help">عرض الأرصدة والحركات المالية خلال الفترة المختارة، مع فصل التحويلات الداخلية عن القبض والصرف.</p></div>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <form class="panel treasury-period-filter" method="get">
+                <div class="form-field"><label for="treasury-date-from">من تاريخ</label><input id="treasury-date-from" name="date_from" type="date" value="{{ date_from }}" required></div>
+                <div class="form-field"><label for="treasury-date-to">إلى تاريخ</label><input id="treasury-date-to" name="date_to" type="date" value="{{ date_to }}" required></div>
+                <button class="primary-button" type="submit">عرض التحليل</button>
+            </form>
+
+            <section class="treasury-analytics-cards" aria-label="ملخص الحركات المالية">
+                <article class="panel treasury-analytics-card treasury-total-balance"><span>إجمالي الرصيد الحالي</span><strong>{{ total_balance|number }} <small>ج.م</small></strong><p>مجموع أرصدة الخزائن والبنوك والمحافظ النشطة</p></article>
+                <article class="panel treasury-analytics-card treasury-receipts"><span>إجمالي المبالغ الداخلة</span><strong>{{ total_receipts|number }} <small>ج.م</small></strong><p>سندات القبض المعتمدة خلال الفترة</p></article>
+                <article class="panel treasury-analytics-card treasury-payments"><span>إجمالي المبالغ الخارجة</span><strong>{{ total_payments|number }} <small>ج.م</small></strong><p>سندات الصرف المعتمدة خلال الفترة</p></article>
+                <article class="panel treasury-analytics-card treasury-net-flow"><span>صافي الحركة</span><strong>{{ (total_receipts - total_payments)|number }} <small>ج.م</small></strong><p>الداخل ناقص الخارج، دون التحويلات الداخلية</p></article>
+            </section>
+
+            <section class="panel treasury-list-panel treasury-analytics-panel">
+                <div class="accounting-section-heading"><h2>تفاصيل كل حساب مالي</h2><span class="form-help">الحركات حسب الفترة: {{ date_from }} — {{ date_to }}</span></div>
+                <div class="table-wrap"><table>
+                    <thead><tr><th>نوع الحساب</th><th>اسم الحساب</th><th>الرصيد الحالي</th><th>داخل (قبض)</th><th>خارج (صرف)</th><th>تحويلات واردة</th><th>تحويلات صادرة</th></tr></thead>
+                    <tbody>
+                        {% for account in account_rows %}
+                        <tr>
+                            <td><span class="treasury-account-kind treasury-kind-{{ account.type }}">{{ account.type_label }}</span></td>
+                            <td><strong>{{ account.name }}</strong></td>
+                            <td class="treasury-balance-cell">{{ account.balance|number }} ج.م</td>
+                            <td class="treasury-inflow-cell">{{ account.receipts|number }} ج.م</td>
+                            <td class="treasury-outflow-cell">{{ account.payments|number }} ج.م</td>
+                            <td>{{ account.transfers_in|number }} ج.م</td>
+                            <td>{{ account.transfers_out|number }} ج.م</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7"><div class="empty-state">لا توجد حسابات مالية نشطة لعرضها. أضف خزينة أو حسابًا بنكيًا أو محفظة من القوائم أعلاه.</div></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table></div>
+            </section>
+
+            <section class="treasury-transfer-summary" aria-label="ملخص التحويلات الداخلية">
+                <article><span>التحويلات الواردة بين الحسابات</span><strong>{{ total_transfers_in|number }} ج.م</strong></article>
+                <article><span>التحويلات الصادرة بين الحسابات</span><strong>{{ total_transfers_out|number }} ج.م</strong></article>
+                <p>التحويلات الداخلية معروضة منفصلة حتى لا تُحسب كإيرادات أو مصروفات عند تجميع كل الحسابات.</p>
+            </section>
+
+            <div class="treasury-dashboard-links">
+                <a class="secondary-button" href="{{ url_for('treasury.vouchers') }}">عرض سندات القبض والصرف</a>
+                <a class="secondary-button" href="{{ url_for('treasury.transfers') }}">عرض التحويلات</a>
+                <a class="secondary-button" href="{{ url_for('treasury.cashboxes') }}">إدارة الخزائن</a>
+                <a class="secondary-button" href="{{ url_for('treasury.banks') }}">إدارة البنوك</a>
+                <a class="secondary-button" href="{{ url_for('treasury.wallets') }}">إدارة المحافظ</a>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

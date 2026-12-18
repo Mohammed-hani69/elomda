@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -12,6 +13,138 @@ from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
 treasury_bp = Blueprint("treasury", __name__, url_prefix="/treasury")
+
+
+@treasury_bp.route("/")
+@permission_required("treasury.view")
+def dashboard():
+    today = date.today()
+    default_from = today.replace(day=1)
+    try:
+        date_from = date.fromisoformat(request.args.get("date_from", default_from.isoformat()))
+        date_to = date.fromisoformat(request.args.get("date_to", today.isoformat()))
+        if date_from > date_to:
+            raise ValueError
+    except (ValueError, TypeError):
+        flash("نطاق التاريخ غير صحيح؛ تم عرض بيانات الشهر الحالي.", "error")
+        date_from = default_from
+        date_to = today
+
+    start_at = datetime.combine(date_from, time.min)
+    end_at = datetime.combine(date_to + timedelta(days=1), time.min)
+    accounts = (
+        ("cashbox", "خزينة", Cashbox),
+        ("bank", "بنك", BankAccount),
+        ("wallet", "محفظة", WalletAccount),
+    )
+    account_rows = []
+    total_balance = Decimal("0")
+    total_receipts = Decimal("0")
+    total_payments = Decimal("0")
+    total_transfers_in = Decimal("0")
+    total_transfers_out = Decimal("0")
+
+    for destination_type, label, model in accounts:
+        records = model.query.filter_by(is_active=True).order_by(model.name.asc()).all()
+        balances = TreasuryService.destination_balances(destination_type, records)
+        destination_column = {
+            "cashbox": TreasuryVoucher.cashbox_id,
+            "bank": TreasuryVoucher.bank_account_id,
+            "wallet": TreasuryVoucher.wallet_account_id,
+        }[destination_type]
+        voucher_rows = (
+            db.session.query(
+                destination_column,
+                TreasuryVoucher.voucher_type,
+                db.func.sum(TreasuryVoucher.amount),
+            )
+            .filter(
+                destination_column.in_([record.id for record in records]),
+                TreasuryVoucher.status == "approved",
+                TreasuryVoucher.created_at >= start_at,
+                TreasuryVoucher.created_at < end_at,
+            )
+            .group_by(destination_column, TreasuryVoucher.voucher_type)
+            .all()
+        ) if records else []
+        receipts = {}
+        payments = {}
+        for account_id, voucher_type, amount in voucher_rows:
+            target = receipts if voucher_type == "receipt" else payments
+            target[account_id] = Decimal(str(amount or 0))
+
+        incoming_rows = (
+            db.session.query(
+                TreasuryTransfer.to_id,
+                db.func.sum(TreasuryTransfer.amount),
+            )
+            .filter(
+                TreasuryTransfer.to_type == destination_type,
+                TreasuryTransfer.to_id.in_([record.id for record in records]),
+                TreasuryTransfer.status == "approved",
+                TreasuryTransfer.created_at >= start_at,
+                TreasuryTransfer.created_at < end_at,
+            )
+            .group_by(TreasuryTransfer.to_id)
+            .all()
+        ) if records else []
+        outgoing_rows = (
+            db.session.query(
+                TreasuryTransfer.from_id,
+                db.func.sum(TreasuryTransfer.amount),
+            )
+            .filter(
+                TreasuryTransfer.from_type == destination_type,
+                TreasuryTransfer.from_id.in_([record.id for record in records]),
+                TreasuryTransfer.status == "approved",
+                TreasuryTransfer.created_at >= start_at,
+                TreasuryTransfer.created_at < end_at,
+            )
+            .group_by(TreasuryTransfer.from_id)
+            .all()
+        ) if records else []
+        transfers_in = {
+            account_id: Decimal(str(amount or 0))
+            for account_id, amount in incoming_rows
+        }
+        transfers_out = {
+            account_id: Decimal(str(amount or 0))
+            for account_id, amount in outgoing_rows
+        }
+
+        for record in records:
+            balance = balances.get(record.id, Decimal("0"))
+            receipt_amount = receipts.get(record.id, Decimal("0"))
+            payment_amount = payments.get(record.id, Decimal("0"))
+            transfer_in = transfers_in.get(record.id, Decimal("0"))
+            transfer_out = transfers_out.get(record.id, Decimal("0"))
+            account_rows.append({
+                "type": destination_type,
+                "type_label": label,
+                "name": record.name,
+                "balance": balance,
+                "receipts": receipt_amount,
+                "payments": payment_amount,
+                "transfers_in": transfer_in,
+                "transfers_out": transfer_out,
+            })
+            total_balance += balance
+            total_receipts += receipt_amount
+            total_payments += payment_amount
+            total_transfers_in += transfer_in
+            total_transfers_out += transfer_out
+
+    return render_template(
+        "modules/treasury/dashboard.html",
+        account_rows=account_rows,
+        total_balance=total_balance,
+        total_receipts=total_receipts,
+        total_payments=total_payments,
+        total_transfers_in=total_transfers_in,
+        total_transfers_out=total_transfers_out,
+        date_from=date_from.isoformat(),
+        date_to=date_to.isoformat(),
+    )
 
 
 @treasury_bp.route("/cashboxes", methods=["GET", "POST"])

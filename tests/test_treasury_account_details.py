@@ -227,6 +227,65 @@ class TreasuryAccountDetailsTests(unittest.TestCase):
             Decimal("287"),
         )
 
+    def test_treasury_dashboard_summarizes_balances_receipts_payments_and_transfers(self):
+        cashbox = Cashbox(
+            code="DASH-CASH",
+            name="Dashboard cashbox",
+            opening_balance="100",
+            account_id=self.account_id,
+            is_active=True,
+        )
+        bank = BankAccount(
+            code="DASH-BANK",
+            name="Dashboard bank",
+            opening_balance="200",
+            account_id=self.account_id,
+            is_active=True,
+        )
+        db.session.add_all([cashbox, bank])
+        db.session.flush()
+        db.session.add_all([
+            TreasuryVoucher(
+                reference="DASH-RECEIPT",
+                voucher_type="receipt",
+                cashbox_id=cashbox.id,
+                amount="50",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryVoucher(
+                reference="DASH-PAYMENT",
+                voucher_type="payment",
+                bank_account_id=bank.id,
+                amount="20",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryTransfer(
+                reference="DASH-TRANSFER",
+                from_type="cashbox",
+                from_id=cashbox.id,
+                to_type="bank",
+                to_id=bank.id,
+                amount="15",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+        ])
+        db.session.commit()
+
+        response = self.client.get("/treasury/?date_from=2020-01-01&date_to=2099-12-31")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("إجمالي الرصيد الحالي".encode(), response.data)
+        self.assertIn("إجمالي المبالغ الداخلة".encode(), response.data)
+        self.assertIn("إجمالي المبالغ الخارجة".encode(), response.data)
+        self.assertIn("Dashboard cashbox".encode(), response.data)
+        self.assertIn("Dashboard bank".encode(), response.data)
+        self.assertIn(b'treasury-inflow-cell">50 ', response.data)
+        self.assertIn(b'treasury-outflow-cell">20 ', response.data)
+        self.assertIn(b"15 ", response.data)
+
     def test_create_bank_account_with_automatic_code_and_minimal_details(self):
         response = self.client.post(
             "/treasury/banks",

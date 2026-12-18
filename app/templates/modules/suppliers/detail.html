@@ -17,6 +17,9 @@
                     <h1>بيانات المورد</h1>
                 </div>
                 <div class="page-actions">
+                    {% if current_user and 'purchases.pay' in current_user.permissions and balance > 0 %}
+                    <a class="primary-button supplier-payment-action" href="{{ url_for('purchases.create_supplier_payment', supplier_id=supplier.id) }}">تسجيل دفعة</a>
+                    {% endif %}
                     {% if current_user and 'suppliers.edit' in current_user.permissions %}
                     <a class="secondary-button" href="{{ url_for('suppliers.edit', supplier_id=supplier.id) }}">تعديل البيانات</a>
                     {% endif %}
@@ -97,7 +100,7 @@
                 </div>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
+                        <thead><tr><th>التاريخ</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>المستند</th></tr></thead>
                         <tbody>
                             {% for transaction in transactions %}
                             <tr>
@@ -106,9 +109,10 @@
                                 <td>{{ transaction.description or transaction.transaction_type }}</td>
                                 <td>{{ transaction.debit_amount|number }}</td>
                                 <td>{{ transaction.credit_amount|number }}</td>
+                                <td>{% if transaction.source_type == 'supplier_payment' and transaction.source_id %}<a class="table-action" href="{{ url_for('purchases.supplier_payment_receipt', payment_id=transaction.source_id) }}">طباعة سند الدفع</a>{% else %}-{% endif %}</td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="5"><div class="empty-state">لا توجد تعاملات مسجلة</div></td></tr>
+                            <tr><td colspan="6"><div class="empty-state">لا توجد تعاملات مسجلة</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

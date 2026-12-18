@@ -1,4 +1,5 @@
 <nav class="treasury-nav" aria-label="إدارة الحسابات المالية">
+    <a class="{{ 'active' if request.endpoint == 'treasury.dashboard' else '' }}" href="{{ url_for('treasury.dashboard') }}">الرئيسية والتحليلات</a>
     <a class="{{ 'active' if request.endpoint == 'treasury.cashboxes' else '' }}" href="{{ url_for('treasury.cashboxes') }}">الخزائن</a>
     <a class="{{ 'active' if request.endpoint == 'treasury.banks' else '' }}" href="{{ url_for('treasury.banks') }}">البنوك</a>
     <a class="{{ 'active' if request.endpoint == 'treasury.wallets' else '' }}" href="{{ url_for('treasury.wallets') }}">المحافظ</a>

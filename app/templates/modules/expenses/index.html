@@ -13,7 +13,7 @@
         {% include "components/topbar.html" %}
         <main class="dashboard-main expenses-page-main">
             <div class="page-heading">
-                <div><p class="page-eyebrow">المحاسبة والمصروفات</p><div class="accounting-page-title"><h1>المصروفات</h1>{{ help_tip('تسجيل المصروفات وتصنيفاتها وقيمها، مع إنشاء القيد المحاسبي عند اعتماد المصروف.') }}</div></div>
+                <div><p class="page-eyebrow">المحاسبة والمصروفات</p><div class="accounting-page-title"><h1>المصروفات</h1>{{ help_tip('تسجيل نوع المصروف وحسابه ومصدر الدفع؛ ينشئ النظام القيد ويخصم المبلغ من الحساب المحدد.') }}</div></div>
                 {% if current_user and 'expenses.manage' in current_user.permissions %}
                 <button class="primary-button" id="toggle-expense-form" type="button" aria-expanded="false" aria-controls="expense-form">إضافة مصروف</button>
                 {% endif %}
@@ -24,31 +24,39 @@
             {% if current_user and 'expenses.manage' in current_user.permissions %}
             <form class="panel form-panel expense-form" id="expense-form" method="post" hidden>
                 <section class="form-section">
-                    <div class="accounting-section-heading"><h2>بيانات المصروف</h2>{{ help_tip('أدخل بيانات المصروف وقيمته. عند حفظه يتم اعتماده وإنشاء القيد المحاسبي المرتبط به.') }}</div>
+                    <div class="accounting-section-heading"><h2>بيانات المصروف</h2>{{ help_tip('أدخل نوع المصروف وقيمته واختر الحساب المحاسبي وحساب الدفع. عند الحفظ يُعتمد المصروف ويُخصم المبلغ تلقائيًا.') }}</div>
                     <div class="form-grid">
-                        <div class="form-field"><div class="accounting-field-label"><label for="expense-reference">رقم المصروف</label>{{ help_tip('مرجع فريد للبحث عن المصروف ومتابعته في السجلات.') }}</div><input id="expense-reference" name="reference" required></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="expense-category">تصنيف المصروف</label>{{ help_tip('حدد نوع المصروف؛ يستخدم التصنيف في تنظيم المصروفات وربطها بالحساب المحاسبي المناسب.') }}</div><select id="expense-category" name="category_id" required><option value="">اختر التصنيف</option>{% for category in categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="expense-amount">قيمة المصروف</label>{{ help_tip('قيمة المصروف قبل إضافة الضريبة.') }}</div><input id="expense-amount" name="amount" type="number" step="0.0001" min="0" required></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="expense-tax">الضريبة</label>{{ help_tip('قيمة الضريبة المضافة إلى المصروف؛ أدخل صفرًا إذا لم توجد ضريبة.') }}</div><input id="expense-tax" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="expense-description">البيان</label>{{ help_tip('وصف مختصر يوضح سبب المصروف أو تفاصيله.') }}</div><input id="expense-description" name="description"></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="expense-reference">رقم المصروف</label>{{ help_tip('ينشئ النظام رقمًا فريدًا تلقائيًا للمصروف.') }}</div><input id="expense-reference" value="{{ expense_reference }}" readonly></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="expense-type">نوع المصروف</label>{{ help_tip('اكتب نوع المصروف أو بيانه، وسيظهر هذا النص في سجل المصروفات والقيد.') }}</div><input id="expense-type" name="expense_type" maxlength="255" placeholder="مثال: فاتورة كهرباء" required></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="expense-account">حساب المصروف</label>{{ help_tip('الحساب الذي سيُحمّل عليه المصروف في دليل الحسابات.') }}</div><select id="expense-account" name="expense_account_id" required><option value="">اختر حساب المصروف</option>{% for account in expense_accounts %}<option value="{{ account.id }}">{{ account.code }} - {{ account.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><div class="accounting-field-label"><label for="expense-amount">قيمة المصروف</label>{{ help_tip('قيمة المصروف التي ستُخصم من الحساب المالي المحدد.') }}</div><input id="expense-amount" name="amount" type="number" step="0.0001" min="0.0001" required></div>
+                        <div class="form-field"><label for="expense-destination">الدفع من الحساب</label><select id="expense-destination" name="destination" required {% if not cashboxes and not banks and not wallets %}disabled{% endif %}>
+                            <option value="">اختر الحساب الذي سيُخصم منه المبلغ</option>
+                            {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}{% if bank.bank_name %} - {{ bank.bank_name }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}{% if wallet.provider %} - {{ wallet.provider }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                        </select></div>
+                        <div class="form-field"><label for="expense-payment-method">طريقة الدفع</label><select id="expense-payment-method" name="payment_method" required><option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option></select></div>
                     </div>
                 </section>
-                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">اعتماد المصروف</button>{{ help_tip('يحفظ المصروف ويعتمده مباشرة، ثم ينشئ القيد المحاسبي المرتبط به.') }}</div></div>
+                <p class="form-help">عند الحفظ يُعتمد المصروف ويُسجّل قيده، ثم يُنشأ سند دفع تلقائيًا ويُخصم المبلغ من الحساب المختار.</p>
+                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit" {% if not expense_accounts or (not cashboxes and not banks and not wallets) %}disabled{% endif %}>اعتماد المصروف وسداد قيمته</button>{{ help_tip('يعتمد المصروف ويسجل القيد وسند الدفع ويخصم المبلغ من الخزينة أو البنك أو المحفظة المحددة.') }}</div></div>
             </form>
             {% endif %}
             <section class="panel expense-list-panel">
-                <div class="accounting-section-heading"><h2>المصروفات المسجلة</h2>{{ help_tip('تعرض المصروفات المسجلة وقيمها والضريبة والإجمالي وحالة كل مصروف.') }}</div>
+                <div class="accounting-section-heading"><h2>المصروفات المسجلة</h2>{{ help_tip('تعرض المصروفات ونوعها وقيمتها والحساب الذي تم الخصم منه وحالتها.') }}</div>
                 <div class="table-wrap"><table>
                     <thead><tr>
                         <th>المرجع {{ help_tip('رقم المصروف المستخدم للتعريف به.') }}</th>
-                        <th>التصنيف {{ help_tip('نوع المصروف الذي ينتمي إليه السجل.') }}</th>
-                        <th>القيمة {{ help_tip('قيمة المصروف قبل الضريبة.') }}</th>
-                        <th>الضريبة {{ help_tip('قيمة الضريبة المضافة إلى المصروف.') }}</th>
-                        <th>الإجمالي {{ help_tip('إجمالي المصروف بعد إضافة الضريبة.') }}</th>
-                        <th>الحالة {{ help_tip('حالة المصروف في النظام؛ المصروف المعتمد يُنشأ له قيد محاسبي.') }}</th>
+                        <th>نوع المصروف {{ help_tip('البيان الذي تم إدخاله عند تسجيل المصروف.') }}</th>
+                        <th>حساب المصروف {{ help_tip('الحساب المحاسبي الذي حُمّل عليه المصروف.') }}</th>
+                        <th>القيمة {{ help_tip('قيمة المصروف المسددة.') }}</th>
+                        <th>الدفع من {{ help_tip('الخزينة أو البنك أو المحفظة التي تم الخصم منها.') }}</th>
+                        <th>الحالة {{ help_tip('حالة اعتماد المصروف وسداده.') }}</th>
                     </tr></thead>
                     <tbody>{% for expense in expenses %}
-                    <tr><td><strong>{{ expense.reference }}</strong></td><td>{{ expense.category.name }}</td><td>{{ expense.amount|number }}</td><td>{{ expense.tax_amount|number }}</td><td><strong>{{ expense.total_amount|number }}</strong></td><td><span class="status {{ 'active' if expense.status == 'approved' else 'inactive' }}">{{ expense.status }}</span></td></tr>
+                    {% set payment = expense.payments|selectattr('status', 'equalto', 'approved')|first %}
+                    <tr><td><strong>{{ expense.reference }}</strong></td><td>{{ expense.description or '-' }}</td><td>{{ expense.expense_account.name if expense.expense_account else (expense.category.name if expense.category else '-') }}</td><td><strong>{{ expense.total_amount|number }}</strong></td><td>{{ payment.cashbox.name if payment and payment.cashbox else payment.bank_account.name if payment and payment.bank_account else payment.wallet_account.name if payment and payment.wallet_account else '-' }}</td><td><span class="status {{ 'active' if expense.status == 'approved' and payment else 'inactive' }}">{{ 'مدفوع' if payment else 'غير مدفوع' }}</span></td></tr>
                     {% else %}
                     <tr><td colspan="6"><div class="empty-state">لا توجد مصروفات</div></td></tr>
                     {% endfor %}</tbody>
@@ -68,7 +76,7 @@
         expenseForm.hidden = !isOpening;
         expenseFormToggle.setAttribute("aria-expanded", String(isOpening));
         expenseFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إضافة مصروف";
-        if (isOpening) document.getElementById("expense-reference").focus();
+        if (isOpening) document.getElementById("expense-type").focus();
     });
 </script>
 {% endif %}

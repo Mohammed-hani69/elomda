@@ -200,6 +200,8 @@ class SupplierPayment(db.Model):
     wallet_account_id = db.Column(db.Integer, db.ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=True)
     treasury_voucher_id = db.Column(db.Integer, db.ForeignKey("treasury_vouchers.id", ondelete="RESTRICT"), nullable=True, unique=True)
     amount = db.Column(db.Numeric(18, 4), nullable=False)
+    balance_before = db.Column(db.Numeric(18, 4), nullable=True)
+    balance_after = db.Column(db.Numeric(18, 4), nullable=True)
     payment_method = db.Column(db.String(30), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="posted")
     notes = db.Column(db.String(255), nullable=True)
@@ -213,6 +215,11 @@ class SupplierPayment(db.Model):
     wallet_account = db.relationship("WalletAccount")
     treasury_voucher = db.relationship("TreasuryVoucher")
     created_by = db.relationship("User")
+    allocations = db.relationship(
+        "SupplierPaymentAllocation",
+        back_populates="payment",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_supplier_payments_amount"),
@@ -223,6 +230,36 @@ class SupplierPayment(db.Model):
             "(cashbox_id is null and bank_account_id is null and wallet_account_id is not null)",
             name="ck_supplier_payments_destination",
         ),
+    )
+
+
+class SupplierPaymentAllocation(db.Model):
+    __tablename__ = "supplier_payment_allocations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    payment_id = db.Column(
+        db.Integer,
+        db.ForeignKey("supplier_payments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    purchase_invoice_id = db.Column(
+        db.Integer,
+        db.ForeignKey("purchase_invoices.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    amount = db.Column(db.Numeric(18, 4), nullable=False)
+
+    payment = db.relationship("SupplierPayment", back_populates="allocations")
+    purchase_invoice = db.relationship("PurchaseInvoice")
+
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_supplier_payment_allocations_amount"),
+        UniqueConstraint(
+            "payment_id",
+            "purchase_invoice_id",
+            name="uq_supplier_payment_allocations_invoice",
+        ),
+        Index("ix_supplier_payment_allocations_invoice_id", "purchase_invoice_id"),
     )
 
 

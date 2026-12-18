@@ -1,6 +1,8 @@
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from datetime import datetime
+from uuid import uuid4
 
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
@@ -19,6 +21,12 @@ def decimal(value):
         return Decimal(str(value or "0"))
     except (InvalidOperation, ValueError, TypeError):
         return None
+
+
+def next_expense_reference():
+    latest = Expense.query.order_by(Expense.id.desc()).first()
+    next_id = latest.id + 1 if latest else 1
+    return f"EXP-{datetime.now().strftime('%Y%m%d')}-{next_id:06d}"
 
 
 @expenses_bp.route("/categories", methods=["GET", "POST"])
@@ -51,35 +59,86 @@ def categories():
 @expenses_bp.route("", methods=["GET", "POST"])
 @permission_required("expenses.view")
 def index():
+    from app.modules.accounting.models import Account
+
     if request.method == "POST":
         if "expenses.manage" not in get_current_user().permissions:
             from flask import abort
             abort(403)
         try:
             amount = decimal(request.form.get("amount", "0"))
-            tax = decimal(request.form.get("tax_amount", "0"))
-            if amount is None or tax is None or amount < 0 or tax < 0:
+            expense_type = " ".join(request.form.get("expense_type", "").split())
+            expense_account = db.session.get(
+                Account,
+                int(request.form.get("expense_account_id") or 0),
+            )
+            if amount is None or amount <= 0:
                 raise ExpenseError("قيم المصروف غير صحيحة")
+            if not expense_type:
+                raise ExpenseError("نوع المصروف مطلوب")
+            if (
+                expense_account is None
+                or not expense_account.is_active
+                or expense_account.account_type != "expense"
+            ):
+                raise ExpenseError("اختر حساب مصروف نشطًا من دليل الحسابات")
+            destination_fields = TreasuryService.destination_fields(
+                request.form.get("destination")
+            )
+            payment_method = TreasuryService.validate_payment_method(
+                request.form.get("payment_method")
+            )
             expense = Expense(
-                reference=request.form.get("reference", "").strip(),
-                category_id=int(request.form.get("category_id") or 0),
+                reference=f"TMP-{uuid4().hex}",
+                category_id=None,
+                expense_account_id=expense_account.id,
                 amount=amount,
-                tax_amount=tax,
-                total_amount=amount + tax,
-                description=request.form.get("description", "").strip() or None,
+                tax_amount=0,
+                total_amount=amount,
+                description=expense_type,
                 created_by_id=get_current_user().id,
             )
             db.session.add(expense)
             db.session.flush()
-            ExpenseService.approve_expense(expense, get_current_user().id)
+            expense.reference = f"EXP-{datetime.now().strftime('%Y%m%d')}-{expense.id:06d}"
+            ExpenseService.approve_expense(
+                expense,
+                get_current_user().id,
+                commit=False,
+            )
+            payment = ExpensePayment(
+                reference=f"PAY-{expense.reference}",
+                expense_id=expense.id,
+                **destination_fields,
+                amount=expense.total_amount,
+                payment_method=payment_method,
+                created_by_id=get_current_user().id,
+            )
+            db.session.add(payment)
+            db.session.flush()
+            ExpenseService.approve_payment(payment, get_current_user().id)
             flash("تم اعتماد المصروف وإنشاء قيده المحاسبي", "success")
-        except (ExpenseError, ValueError, TypeError) as error:
+        except (ExpenseError, TreasuryError, ValueError, TypeError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
     expenses = Expense.query.order_by(Expense.created_at.desc()).limit(300).all()
-    categories = ExpenseCategory.query.filter_by(is_active=True).order_by(ExpenseCategory.name.asc()).all()
-    return render_template("modules/expenses/index.html", expenses=expenses, categories=categories)
+    expense_accounts = Account.query.filter_by(
+        account_type="expense",
+        is_active=True,
+    ).order_by(Account.code.asc()).all()
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
+    return render_template(
+        "modules/expenses/index.html",
+        expenses=expenses,
+        expense_accounts=expense_accounts,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
+        expense_reference=next_expense_reference(),
+    )
 
 
 @expenses_bp.route("/payments", methods=["GET", "POST"])

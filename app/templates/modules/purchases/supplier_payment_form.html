@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}سداد دفعة مورد - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/customers/customers.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/supplier_payment.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell supplier-payment-page">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main customer-profile-main">
+            <div class="page-heading">
+                <div><p class="page-eyebrow">مدفوعات الموردين</p><h1>تسجيل دفعة</h1></div>
+                <a class="secondary-button" href="{{ url_for('suppliers.detail', supplier_id=supplier.id) }}">العودة لملف المورد</a>
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+
+            <section class="customer-hero payment-customer-hero">
+                <div class="customer-hero-main">
+                    <div class="customer-avatar">{{ supplier.name[0] }}</div>
+                    <div class="customer-identity">
+                        <div class="customer-identity-top"><span class="customer-code">{{ supplier.code }}</span></div>
+                        <h2>{{ supplier.name }}</h2>
+                        <p>الرصيد المستحق للمورد</p>
+                    </div>
+                </div>
+                <strong class="payment-outstanding">{{ balance|number }} <small>ج.م</small></strong>
+            </section>
+
+            <form class="panel form-panel customer-payment-form" method="post">
+                <section class="form-section">
+                    <div class="customer-section-heading">
+                        <span class="customer-section-icon customer-ledger-icon" aria-hidden="true">↑</span>
+                        <div><h2>بيانات السداد</h2><p>سيُوزّع المبلغ تلقائيًا على أقدم فواتير المورد المستحقة أولًا.</p></div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="amount">مبلغ الدفعة</label>
+                            <input id="amount" name="amount" type="number" step="0.0001" min="0.0001" max="{{ balance }}" value="{{ form_amount }}" required {% if balance <= 0 %}disabled{% endif %}>
+                            <small>أقصى مبلغ متاح للسداد: {{ balance|number }} ج.م</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="destination">الدفع من الحساب</label>
+                            <select id="destination" name="destination" required {% if not cashboxes and not banks and not wallets %}disabled{% endif %}>
+                                <option value="">اختر الحساب الذي سيُخصم منه المبلغ</option>
+                                {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}" {% if form_destination == 'cashbox:' ~ cashbox.id %}selected{% endif %}>{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}" {% if form_destination == 'bank:' ~ bank.id %}selected{% endif %}>{{ bank.name }}{% if bank.bank_name %} - {{ bank.bank_name }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}" {% if form_destination == 'wallet:' ~ wallet.id %}selected{% endif %}>{{ wallet.name }}{% if wallet.provider %} - {{ wallet.provider }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                            </select>
+                            {% if not cashboxes and not banks and not wallets %}<small>أضف خزينة أو حسابًا بنكيًا أو محفظة نشطة قبل تسجيل السداد.</small>{% endif %}
+                        </div>
+                        <div class="form-field">
+                            <label for="payment-method">طريقة الدفع</label>
+                            <select id="payment-method" name="payment_method" required>
+                                <option value="cash" {% if form_payment_method == 'cash' %}selected{% endif %}>نقدي</option>
+                                <option value="bank_transfer" {% if form_payment_method == 'bank_transfer' %}selected{% endif %}>تحويل بنكي</option>
+                                <option value="instapay" {% if form_payment_method == 'instapay' %}selected{% endif %}>إنستاباي</option>
+                                <option value="wallet" {% if form_payment_method == 'wallet' %}selected{% endif %}>محفظة إلكترونية</option>
+                                <option value="check" {% if form_payment_method == 'check' %}selected{% endif %}>شيك</option>
+                                <option value="other" {% if form_payment_method == 'other' %}selected{% endif %}>أخرى</option>
+                            </select>
+                            <small>طريقة الدفع تصف الوسيلة؛ الحساب المختار يحدد مصدر الخصم الفعلي.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="notes">ملاحظات</label>
+                            <input id="notes" name="notes" value="{{ form_notes }}" maxlength="255" placeholder="ملاحظة اختيارية تظهر في سند الدفع">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="form-section payment-allocation-section">
+                    <div class="customer-section-heading">
+                        <span class="customer-section-icon" aria-hidden="true">≋</span>
+                        <div><h2>فواتير المورد التي سيغطيها السداد</h2><p>يتم التوزيع حسب الأقدم تاريخًا، ويُحدّث المتبقي في كل فاتورة.</p></div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>الفاتورة</th><th>تاريخها</th><th>إجمالي الفاتورة</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+                            <tbody>
+                                {% for invoice in invoices %}
+                                <tr>
+                                    <td><span class="customer-transaction-reference">{{ invoice.reference }}</span></td>
+                                    <td>{{ invoice.created_at.strftime('%Y-%m-%d') }}</td>
+                                    <td>{{ invoice.total_amount|number }}</td>
+                                    <td>{{ invoice.paid_amount|number }}</td>
+                                    <td><strong>{{ (invoice.total_amount - invoice.paid_amount)|number }}</strong></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5"><div class="empty-state">لا توجد فواتير مستحقة؛ يمكن استخدام الدفعة لتسوية الرصيد الافتتاحي للمورد.</div></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <div class="payment-audit-note">
+                    <strong>مراجعة الحسابات</strong>
+                    <span>سيُنشئ النظام رقم سند تلقائيًا، ويخصم المبلغ من الحساب المحدد، ويسجل القيد المحاسبي وحركة المورد، ويوزع المبلغ على الفواتير المستحقة دون تجاوز رصيد المورد.</span>
+                </div>
+                <div class="form-actions">
+                    <button class="primary-button" type="submit" {% if balance <= 0 or (not cashboxes and not banks and not wallets) %}disabled{% endif %}>حفظ الدفعة وإصدار سند دفع</button>
+                    <a class="secondary-button" href="{{ url_for('suppliers.detail', supplier_id=supplier.id) }}">إلغاء</a>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}

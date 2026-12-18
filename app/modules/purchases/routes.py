@@ -25,6 +25,7 @@ from app.modules.purchases.models import (
 from app.modules.purchases.services import PurchaseError, PurchaseService
 from app.modules.inventory.services import InventoryError, InventoryService
 from app.modules.suppliers.models import Supplier
+from app.modules.suppliers.services import SupplierService
 from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
 from app.modules.treasury.services import TreasuryError, TreasuryService
 from app.modules.units.models import Unit
@@ -243,8 +244,7 @@ def search_purchase_products():
 @purchases_bp.route("/orders", methods=["GET"])
 @permission_required("purchases.view")
 def orders():
-    orders = PurchaseOrder.query.order_by(PurchaseOrder.created_at.desc()).all()
-    return render_template("modules/purchases/orders.html", orders=orders)
+    return redirect(url_for("purchases.invoices"))
 
 
 @purchases_bp.route("/orders/new", methods=["GET", "POST"])
@@ -252,12 +252,31 @@ def orders():
 def create_order():
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name.asc()).all()
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.name.asc()).all()
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
 
     if request.method == "POST":
         try:
             lines = line_arrays()
             if not lines:
                 raise PurchaseError("يجب إضافة صنف واحد على الأقل")
+
+            payment_type = request.form.get("payment_type", "credit")
+            if payment_type not in {"cash", "credit"}:
+                raise PurchaseError("اختر نوع دفع صحيح")
+            paid_amount = parse_decimal(request.form.get("paid_amount"), "0")
+            if paid_amount is None or paid_amount < 0:
+                raise PurchaseError("قيمة المدفوع غير صحيحة")
+            destination_fields = {}
+            payment_method = None
+            if paid_amount > 0 or payment_type == "cash":
+                destination_fields = TreasuryService.destination_fields(
+                    request.form.get("destination")
+                )
+                payment_method = TreasuryService.validate_payment_method(
+                    request.form.get("payment_method")
+                )
 
             order = PurchaseOrder(
                 reference=f"TMP-{uuid4().hex}",
@@ -298,10 +317,58 @@ def create_order():
                 subtotal += line_total
 
             order.total_amount = subtotal + (order.extra_expenses or 0) - (order.discount_amount or 0) + (order.tax_amount or 0)
+            if payment_type == "cash":
+                if paid_amount not in (Decimal("0"), order.total_amount):
+                    raise PurchaseError("يجب أن يكون المدفوع النقدي مساويًا لإجمالي الفاتورة")
+                paid_amount = order.total_amount
+            if paid_amount > order.total_amount:
+                raise PurchaseError("المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة")
+
+            invoice = PurchaseInvoice(
+                reference=f"TMP-{uuid4().hex}",
+                purchase_order_id=order.id,
+                supplier_id=order.supplier_id,
+                warehouse_id=order.warehouse_id,
+                payment_type=payment_type,
+                discount_amount=order.discount_amount,
+                extra_expenses=order.extra_expenses,
+                tax_amount=order.tax_amount,
+                subtotal=subtotal,
+                total_amount=order.total_amount,
+                paid_amount=paid_amount,
+                **destination_fields,
+                payment_method=payment_method,
+                created_by_id=get_current_user().id,
+            )
+            db.session.add(invoice)
+            db.session.flush()
+            invoice.reference = next_purchase_reference(PurchaseInvoice, "PINV", invoice.id)
+            suffix = 1
+            while PurchaseInvoice.query.filter(
+                PurchaseInvoice.id != invoice.id,
+                PurchaseInvoice.reference == invoice.reference,
+            ).first():
+                invoice.reference = (
+                    f"{next_purchase_reference(PurchaseInvoice, 'PINV', invoice.id)}-{suffix}"
+                )
+                suffix += 1
+
+            for order_item in order.items:
+                db.session.add(PurchaseInvoiceItem(
+                    purchase_invoice_id=invoice.id,
+                    purchase_order_item_id=order_item.id,
+                    product_id=order_item.product_id,
+                    unit_id=order_item.unit_id,
+                    quantity=order_item.quantity,
+                    unit_cost=order_item.unit_cost,
+                    discount_amount=order_item.discount_amount,
+                    tax_amount=order_item.tax_amount,
+                    line_total=order_item.line_total,
+                ))
             db.session.commit()
-            flash("تم إنشاء طلب الشراء", "success")
-            return redirect(url_for("purchases.order_detail", order_id=order.id))
-        except (PurchaseError, TypeError, ValueError) as error:
+            flash("تم إنشاء فاتورة المشتريات", "success")
+            return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
+        except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
@@ -309,7 +376,10 @@ def create_order():
         "modules/purchases/order_form.html",
         suppliers=suppliers,
         warehouses=warehouses,
-        purchase_reference=next_purchase_reference(PurchaseOrder, "PO"),
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
+        purchase_reference=next_purchase_reference(PurchaseInvoice, "PINV"),
     )
 
 
@@ -318,9 +388,12 @@ def create_order():
 def order_detail(order_id):
     order = db.session.get(PurchaseOrder, order_id)
     if order is None:
-        flash("طلب الشراء غير موجود", "error")
+        flash("مستند المشتريات غير موجود", "error")
         return redirect(url_for("purchases.orders"))
-    return render_template("modules/purchases/order_detail.html", order=order)
+    invoice = PurchaseInvoice.query.filter_by(purchase_order_id=order.id).first()
+    if invoice is not None:
+        return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
+    return render_template("modules/purchases/order_detail.html", order=order, invoice=invoice)
 
 
 @purchases_bp.route("/orders/<int:order_id>/print-barcodes")
@@ -328,7 +401,7 @@ def order_detail(order_id):
 def print_order_barcodes(order_id):
     order = db.session.get(PurchaseOrder, order_id)
     if order is None:
-        flash("طلب الشراء غير موجود", "error")
+        flash("مستند المشتريات غير موجود", "error")
         return redirect(url_for("purchases.orders"))
 
     labels = []
@@ -363,6 +436,9 @@ def print_order_barcodes(order_id):
     except (InventoryError, PurchaseError) as error:
         db.session.rollback()
         flash(str(error), "error")
+        invoice = PurchaseInvoice.query.filter_by(purchase_order_id=order.id).first()
+        if invoice is not None:
+            return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
         return redirect(url_for("purchases.order_detail", order_id=order.id))
 
     if changed:
@@ -390,14 +466,17 @@ def print_order(order_id):
 def approve_order(order_id):
     order = db.session.get(PurchaseOrder, order_id)
     if order is None:
-        flash("طلب الشراء غير موجود", "error")
+        flash("مستند المشتريات غير موجود", "error")
         return redirect(url_for("purchases.orders"))
     try:
         PurchaseService.approve_order(order, get_current_user().id)
-        flash("تم اعتماد طلب الشراء وإضافة الكميات إلى المخزن المحدد", "success")
-    except (PurchaseError, InventoryError) as error:
+        flash("تم اعتماد فاتورة المشتريات وتحديث المخزون وحساب المورد", "success")
+    except (PurchaseError, InventoryError, TreasuryError) as error:
         db.session.rollback()
         flash(str(error), "error")
+    invoice = PurchaseInvoice.query.filter_by(purchase_order_id=order.id).first()
+    if invoice is not None:
+        return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
     return redirect(url_for("purchases.order_detail", order_id=order.id))
 
 
@@ -817,33 +896,25 @@ def print_purchase_return(return_id):
 @permission_required("purchases.pay")
 def payments():
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name.asc()).all()
-    invoices = PurchaseInvoice.query.filter(PurchaseInvoice.status.in_(["approved", "paid"])).order_by(PurchaseInvoice.created_at.desc()).all()
     cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
     banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
     wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
 
     if request.method == "POST":
         try:
-            invoice = db.session.get(PurchaseInvoice, int(request.form.get("purchase_invoice_id") or 0)) if request.form.get("purchase_invoice_id") else None
-            supplier_id = int(request.form.get("supplier_id") or (invoice.supplier_id if invoice else 0))
-            destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
-            payment = SupplierPayment(
-                reference=request.form.get("reference", "").strip(),
-                supplier_id=supplier_id,
-                purchase_invoice_id=invoice.id if invoice else None,
-                **destination_fields,
-                amount=parse_decimal(request.form.get("amount"), "0"),
-                payment_method=TreasuryService.validate_payment_method(request.form.get("payment_method")),
-                notes=request.form.get("notes", "").strip() or None,
+            supplier = db.session.get(Supplier, int(request.form.get("supplier_id") or 0))
+            if supplier is None:
+                raise PurchaseError("اختر المورد")
+            payment = PurchaseService.register_supplier_payment(
+                supplier=supplier,
+                amount_value=request.form.get("amount"),
+                destination=request.form.get("destination"),
+                payment_method=request.form.get("payment_method"),
+                notes=request.form.get("notes", ""),
                 created_by_id=get_current_user().id,
             )
-            if not payment.reference:
-                raise PurchaseError("رقم سند الدفع مطلوب")
-            db.session.add(payment)
-            db.session.flush()
-            PurchaseService.create_payment(payment, get_current_user().id)
-            flash("تم تسجيل دفعة المورد", "success")
-            return redirect(url_for("purchases.payments"))
+            flash("تم تسجيل دفعة المورد وخصمها من الحساب المالي", "success")
+            return redirect(url_for("purchases.supplier_payment_receipt", payment_id=payment.id))
         except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
             db.session.rollback()
             flash(str(error), "error")
@@ -852,9 +923,77 @@ def payments():
     return render_template(
         "modules/purchases/payments.html",
         suppliers=suppliers,
-        invoices=invoices,
         payments=payments,
         cashboxes=cashboxes,
         banks=banks,
         wallets=wallets,
+    )
+
+
+@purchases_bp.route("/suppliers/<int:supplier_id>/payments/new", methods=["GET", "POST"])
+@permission_required("purchases.pay")
+def create_supplier_payment(supplier_id):
+    supplier = db.session.get(Supplier, supplier_id)
+    if supplier is None:
+        flash("المورد غير موجود", "error")
+        return redirect(url_for("suppliers.index"))
+
+    if request.method == "POST":
+        try:
+            payment = PurchaseService.register_supplier_payment(
+                supplier=supplier,
+                amount_value=request.form.get("amount"),
+                destination=request.form.get("destination"),
+                payment_method=request.form.get("payment_method"),
+                notes=request.form.get("notes", ""),
+                created_by_id=get_current_user().id,
+            )
+            flash("تم تسجيل دفعة المورد وخصمها من الحساب المالي", "success")
+            return redirect(url_for(
+                "purchases.supplier_payment_receipt",
+                payment_id=payment.id,
+            ))
+        except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
+            db.session.rollback()
+            flash(str(error), "error")
+
+    balance = SupplierService.account_balance(supplier)
+    invoices = PurchaseInvoice.query.filter(
+        PurchaseInvoice.supplier_id == supplier.id,
+        PurchaseInvoice.status.in_(("approved", "paid")),
+        PurchaseInvoice.total_amount > PurchaseInvoice.paid_amount,
+    ).order_by(PurchaseInvoice.created_at.asc(), PurchaseInvoice.id.asc()).all()
+    invoice_balance = sum(
+        (invoice.total_amount - invoice.paid_amount for invoice in invoices),
+        Decimal("0"),
+    )
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
+    return render_template(
+        "modules/purchases/supplier_payment_form.html",
+        supplier=supplier,
+        balance=balance,
+        invoices=invoices,
+        invoice_balance=invoice_balance,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
+        form_amount=request.form.get("amount", ""),
+        form_destination=request.form.get("destination", ""),
+        form_payment_method=request.form.get("payment_method", "cash"),
+        form_notes=request.form.get("notes", ""),
+    )
+
+
+@purchases_bp.route("/payments/<int:payment_id>/print")
+@permission_required("purchases.pay")
+def supplier_payment_receipt(payment_id):
+    payment = db.session.get(SupplierPayment, payment_id)
+    if payment is None:
+        flash("سند دفع المورد غير موجود", "error")
+        return redirect(url_for("purchases.payments"))
+    return render_template(
+        "modules/purchases/supplier_payment_receipt.html",
+        payment=payment,
     )

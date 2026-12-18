@@ -17,6 +17,9 @@
                     <a class="primary-button" href="{{ url_for('purchases.print_invoice_barcodes', invoice_id=invoice.id) }}">طباعة باركود منتجات الفاتورة</a>
                     <a class="secondary-button" href="{{ url_for('purchases.print_invoice', invoice_id=invoice.id) }}">طباعة الفاتورة</a>
                     <a class="secondary-button" href="{{ url_for('purchases.invoices') }}">القائمة</a>
+                    {% if invoice.status in ('approved', 'paid') and invoice.total_amount > invoice.paid_amount and current_user and 'purchases.pay' in current_user.permissions %}
+                    <a class="secondary-button supplier-payment-action" href="{{ url_for('purchases.create_supplier_payment', supplier_id=invoice.supplier_id) }}">سداد دفعة للمورد</a>
+                    {% endif %}
                     {% if invoice.status == 'draft' and current_user and 'purchases.approve' in current_user.permissions %}
                     <form method="post" action="{{ url_for('purchases.approve_invoice', invoice_id=invoice.id) }}">
                         <button class="primary-button" type="submit">اعتماد الفاتورة وإضافة الأصناف للمخزن</button>
@@ -51,6 +54,11 @@
                     <div><span>الحالة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة'}.get(invoice.status, invoice.status) }}</strong></div>
                     <div><span>الإجمالي</span><strong>{{ invoice.total_amount|number }}</strong></div>
                     <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
+                    <div><span>المتبقي</span><strong>{{ (invoice.total_amount - invoice.paid_amount)|number }}</strong></div>
+                    {% if invoice.paid_amount > 0 %}
+                    <div><span>حساب الدفع</span><strong>{{ invoice.cashbox.name if invoice.cashbox else invoice.bank_account.name if invoice.bank_account else invoice.wallet_account.name if invoice.wallet_account else '-' }}</strong></div>
+                    <div><span>طريقة الدفع</span><strong>{{ {'cash':'نقدي','bank_transfer':'تحويل بنكي','instapay':'إنستاباي','wallet':'محفظة إلكترونية','check':'شيك','other':'أخرى'}.get(invoice.payment_method, invoice.payment_method or '-') }}</strong></div>
+                    {% endif %}
                 </div>
                 <div class="table-wrap">
                     <table>

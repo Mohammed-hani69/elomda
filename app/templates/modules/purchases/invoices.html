@@ -14,7 +14,7 @@
             <div class="page-heading">
                 <div><p class="page-eyebrow">المشتريات</p><h1>فواتير المشتريات</h1></div>
                 {% if current_user and 'purchases.create' in current_user.permissions %}
-                <a class="primary-button" href="{{ url_for('purchases.create_invoice') }}">إنشاء فاتورة</a>
+                <a class="primary-button" href="{{ url_for('purchases.create_order') }}">إنشاء فاتورة مشتريات</a>
                 {% endif %}
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}

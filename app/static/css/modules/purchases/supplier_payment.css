@@ -1,0 +1,63 @@
+.supplier-payment-page .customer-hero {
+    border-color: rgba(180, 35, 24, .18);
+    background: linear-gradient(115deg, #fff 0%, rgba(180, 35, 24, .06) 58%, rgba(234, 88, 12, .12) 100%);
+}
+.supplier-payment-page .customer-avatar {
+    background: linear-gradient(145deg, #B42318, #DC4C36 65%, #F47721);
+    box-shadow: 0 8px 20px rgba(180, 35, 24, .2);
+}
+.supplier-payment-page .payment-outstanding { color: #B42318; }
+.supplier-payment-page .customer-section-icon {
+    color: #B42318;
+    background: rgba(180, 35, 24, .08);
+}
+.supplier-payment-page .customer-ledger-icon {
+    color: #B42318;
+    background: rgba(180, 35, 24, .09);
+}
+.supplier-payment-page .payment-audit-note {
+    border-color: rgba(180, 35, 24, .28);
+    background: rgba(180, 35, 24, .035);
+}
+.supplier-payment-page .payment-audit-note strong { color: #B42318; }
+.supplier-payment-page .customer-transaction-reference {
+    color: #8F1D16;
+    background: rgba(180, 35, 24, .08);
+}
+.supplier-payment-page .form-actions .primary-button {
+    border-color: #B42318;
+    background: #B42318;
+}
+.supplier-payment-page .form-actions .primary-button:hover { background: #8F1D16; }
+.supplier-payment-action {
+    border-color: #B42318 !important;
+    color: #fff !important;
+    background: #B42318 !important;
+}
+.supplier-payment-action:hover { background: #8F1D16 !important; }
+
+.supplier-payment-receipt {
+    --receipt-primary: #B42318;
+    --receipt-accent: #F47721;
+    --receipt-line: #f0d7d4;
+}
+.supplier-payment-receipt .receipt-paper::before {
+    background: linear-gradient(180deg, #B42318, #DC4C36 58%, #F47721);
+}
+.supplier-payment-receipt .receipt-header {
+    border-color: rgba(180, 35, 24, .17);
+    background: linear-gradient(110deg, rgba(180,35,24,.09), rgba(180,35,24,.025) 60%, rgba(244,119,33,.12));
+}
+.supplier-payment-receipt .receipt-parties > div { background: rgba(180,35,24,.045); }
+.supplier-payment-receipt .receipt-allocation thead th { background: rgba(180,35,24,.075); }
+.supplier-payment-receipt .receipt-allocation tbody tr:nth-child(even) { background: rgba(180,35,24,.025); }
+.supplier-payment-receipt .receipt-actions a,
+.supplier-payment-receipt .receipt-actions button {
+    border-color: rgba(180,35,24,.2);
+    color: #B42318;
+}
+.supplier-payment-receipt .receipt-actions button {
+    border-color: #B42318;
+    color: #fff;
+    background: #B42318;
+}

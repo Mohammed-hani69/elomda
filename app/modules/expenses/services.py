@@ -13,12 +13,14 @@ class ExpenseError(ValueError):
 
 class ExpenseService:
     @staticmethod
-    def approve_expense(expense, approved_by_id):
+    def approve_expense(expense, approved_by_id, commit=True):
         if expense.status == "approved":
             return expense
 
-        category = expense.category
-        if category.account_id is None:
+        expense_account = expense.expense_account or (
+            expense.category.account if expense.category is not None else None
+        )
+        if expense_account is None:
             raise ExpenseError("فئة المصروف غير مربوطة بحساب")
 
         from app.modules.accounting.models import Account
@@ -32,15 +34,16 @@ class ExpenseService:
             source_type="expense",
             source_id=expense.id,
             lines=(
-                {"account_id": category.account_id, "debit": expense.total_amount, "credit": 0, "description": expense.description},
+                {"account_id": expense_account.id, "debit": expense.total_amount, "credit": 0, "description": expense.description},
                 {"account_id": accrued_account.id, "debit": 0, "credit": expense.total_amount, "description": "مصاريف مستحقة/دفع مباشر"},
             ),
             created_by_id=approved_by_id,
         )
-        AccountingService.approve_entry(entry, approved_by_id)
+        AccountingService.approve_entry(entry, approved_by_id, commit=commit)
         expense.status = "approved"
         expense.approved_at = datetime.now(timezone.utc)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return expense
 
     @staticmethod

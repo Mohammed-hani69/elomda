@@ -1,7 +1,9 @@
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
+from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.modules.accounting.models import JournalEntry
@@ -17,8 +19,9 @@ from app.modules.purchases.models import (
     PurchaseReturnLine,
     PurchasePriceHistory,
     SupplierPayment,
+    SupplierPaymentAllocation,
 )
-from app.modules.suppliers.models import SupplierTransaction
+from app.modules.suppliers.models import Supplier, SupplierTransaction
 from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
@@ -43,6 +46,14 @@ class PurchaseService:
             raise PurchaseError("لا يمكن اعتماد طلب شراء غير مسودة")
         if not order.items:
             raise PurchaseError("طلب الشراء لا يحتوي على أصناف")
+
+        invoice = PurchaseInvoice.query.filter_by(purchase_order_id=order.id).first()
+        if invoice is not None:
+            order.status = "approved"
+            order.approved_at = datetime.now(timezone.utc)
+            PurchaseService.approve_invoice(invoice, approved_by_id)
+            return order
+
         order.status = "approved"
         order.approved_at = datetime.now(timezone.utc)
         PurchaseService._receive_order_items(order, approved_by_id)
@@ -105,6 +116,9 @@ class PurchaseService:
 
         invoice.status = "approved"
         invoice.approved_at = datetime.now(timezone.utc)
+        if invoice.purchase_order is not None:
+            invoice.purchase_order.status = "approved"
+            invoice.purchase_order.approved_at = invoice.approved_at
 
         PurchaseService._receive_invoice_items(invoice, approved_by_id)
 
@@ -453,4 +467,102 @@ class PurchaseService:
         payment.status = "approved"
         if commit:
             db.session.commit()
+        return payment
+
+    @staticmethod
+    def register_supplier_payment(
+        supplier,
+        amount_value,
+        destination,
+        payment_method,
+        notes,
+        created_by_id,
+    ):
+        try:
+            amount = PurchaseService.decimal(amount_value, "الدفعة", allow_zero=False)
+        except PurchaseError as error:
+            raise PurchaseError(str(error))
+
+        locked_supplier = Supplier.query.filter_by(id=supplier.id).with_for_update().first()
+        if locked_supplier is None or not locked_supplier.is_active:
+            raise PurchaseError("المورد غير موجود أو غير نشط")
+
+        balance_before = db.session.query(
+            func.coalesce(
+                func.sum(SupplierTransaction.credit_amount - SupplierTransaction.debit_amount),
+                0,
+            )
+        ).filter(SupplierTransaction.supplier_id == supplier.id).scalar()
+        balance_before = Decimal(str(balance_before or "0"))
+        if balance_before <= 0:
+            raise PurchaseError("لا يوجد رصيد مستحق للمورد")
+        if amount > balance_before:
+            raise PurchaseError(f"مبلغ الدفعة يتجاوز الرصيد المستحق ({balance_before})")
+
+        destination_fields = TreasuryService.destination_fields(destination)
+        try:
+            payment_method = TreasuryService.validate_payment_method(payment_method or "cash")
+        except TreasuryError as error:
+            raise PurchaseError(str(error))
+
+        invoices = PurchaseInvoice.query.filter(
+            PurchaseInvoice.supplier_id == supplier.id,
+            PurchaseInvoice.status.in_(("approved", "paid")),
+            PurchaseInvoice.total_amount > PurchaseInvoice.paid_amount,
+        ).order_by(
+            PurchaseInvoice.created_at.asc(),
+            PurchaseInvoice.id.asc(),
+        ).with_for_update().all()
+
+        payment = SupplierPayment(
+            reference=f"TMP-{uuid4().hex}",
+            supplier_id=supplier.id,
+            amount=amount,
+            balance_before=balance_before,
+            balance_after=balance_before - amount,
+            **destination_fields,
+            payment_method=payment_method,
+            notes=(notes or "").strip() or None,
+            created_by_id=created_by_id,
+        )
+        db.session.add(payment)
+        db.session.flush()
+        payment.reference = f"SPAY-{datetime.now().strftime('%Y%m%d')}-{payment.id:06d}"
+
+        remaining = amount
+        allocations = []
+        for invoice in invoices:
+            if remaining <= 0:
+                break
+            due = invoice.total_amount - invoice.paid_amount
+            applied = min(remaining, due)
+            if applied <= 0:
+                continue
+            invoice.paid_amount += applied
+            if invoice.paid_amount == invoice.total_amount:
+                invoice.status = "paid"
+            allocations.append(SupplierPaymentAllocation(
+                payment_id=payment.id,
+                purchase_invoice_id=invoice.id,
+                amount=applied,
+            ))
+            remaining -= applied
+
+        db.session.add_all(allocations)
+        if len(allocations) == 1 and allocations[0].amount == amount:
+            payment.purchase_invoice_id = allocations[0].purchase_invoice_id
+
+        try:
+            PurchaseService.create_payment(
+                payment,
+                created_by_id,
+                update_invoice=False,
+                commit=False,
+            )
+            db.session.commit()
+        except (PurchaseError, TreasuryError, IntegrityError) as error:
+            db.session.rollback()
+            if isinstance(error, IntegrityError):
+                raise PurchaseError("تعذر تسجيل دفعة المورد بسبب تعارض في البيانات")
+            raise
         return payment
