@@ -927,3 +927,76 @@ sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) unable to open datab
 2026-12-18 12:42:15,952 WARNING app.modules.ai_assistant.services: Groq API request failed with HTTP status 403 (non-JSON error body; content-type=text/plain; charset=UTF-8; request-id=unknown)
 2026-12-18 12:45:31,420 WARNING app.modules.ai_assistant.services: Groq API request failed with HTTP status 403 (non-JSON error body; content-type=text/plain; charset=UTF-8; request-id=unknown)
 2026-12-18 12:53:06,465 WARNING app.modules.ai_assistant.services: Anthropic API request failed with HTTP status 401
+2026-12-18 15:28:21,490 ERROR app: Exception on /customers/5 [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: customer_payments.treasury_voucher_id
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\customers\routes.py", line 78, in detail
+    payments = CustomerPayment.query.filter_by(customer_id=customer.id).order_by(CustomerPayment.payment_date.desc()).limit(10).all()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: customer_payments.treasury_voucher_id
+[SQL: SELECT customer_payments.id AS customer_payments_id, customer_payments.reference AS customer_payments_reference, customer_payments.customer_id AS customer_payments_customer_id, customer_payments.sales_invoice_id AS customer_payments_sales_invoice_id, customer_payments.treasury_voucher_id AS customer_payments_treasury_voucher_id, customer_payments.amount AS customer_payments_amount, customer_payments.balance_before AS customer_payments_balance_before, customer_payments.balance_after AS customer_payments_balance_after, customer_payments.payment_method AS customer_payments_payment_method, customer_payments.status AS customer_payments_status, customer_payments.notes AS customer_payments_notes, customer_payments.created_by_id AS customer_payments_created_by_id, customer_payments.payment_date AS customer_payments_payment_date 
+FROM customer_payments 
+WHERE customer_payments.customer_id = ? ORDER BY customer_payments.payment_date DESC
+ LIMIT ? OFFSET ?]
+[parameters: (5, 10, 0)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
