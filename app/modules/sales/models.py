@@ -106,6 +106,11 @@ class SalesInvoice(db.Model):
     subtotal = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     total_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     paid_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
+    cashbox_id = db.Column(db.Integer, db.ForeignKey("cashboxes.id", ondelete="RESTRICT"), nullable=True)
+    bank_account_id = db.Column(db.Integer, db.ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=True)
+    wallet_account_id = db.Column(db.Integer, db.ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=True)
+    payment_method = db.Column(db.String(30), nullable=True)
+    treasury_voucher_id = db.Column(db.Integer, db.ForeignKey("treasury_vouchers.id", ondelete="RESTRICT"), nullable=True, unique=True)
     cost_total = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     gross_profit = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     due_date = db.Column(db.DateTime(timezone=True), nullable=True)
@@ -117,6 +122,10 @@ class SalesInvoice(db.Model):
     sales_order = db.relationship("SalesOrder")
     customer = db.relationship("Customer")
     warehouse = db.relationship("Warehouse")
+    cashbox = db.relationship("Cashbox")
+    bank_account = db.relationship("BankAccount")
+    wallet_account = db.relationship("WalletAccount")
+    treasury_voucher = db.relationship("TreasuryVoucher")
     created_by = db.relationship("User")
 
     __table_args__ = (

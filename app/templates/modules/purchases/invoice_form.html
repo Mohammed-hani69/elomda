@@ -28,6 +28,15 @@
                         <div class="form-field"><label for="purchase-order-id">طلب شراء</label><select id="purchase-order-id" name="purchase_order_id"><option value="">بدون طلب</option>{% for order in approved_orders %}<option value="{{ order.id }}">{{ order.reference }}</option>{% endfor %}</select></div>
                         <div class="form-field"><label for="payment-type">نوع الدفع</label><select id="payment-type" name="payment_type" required><option value="credit">آجل</option><option value="cash">نقدي</option></select></div>
                         <div class="form-field"><label for="paid-amount">المدفوع مقدمًا</label><input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field purchase-payment-destination" hidden><label for="purchase-invoice-destination">الدفع من الحساب</label><select id="purchase-invoice-destination" name="destination">
+                            <option value="">اختر الحساب المالي</option>
+                            {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
+                        </select></div>
+                        <div class="form-field purchase-payment-destination" hidden><label for="purchase-invoice-payment-method">طريقة الدفع</label><select id="purchase-invoice-payment-method" name="payment_method">
+                            <option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option>
+                        </select></div>
                     </div>
                 </section>
                 <section class="form-section">
@@ -74,6 +83,20 @@
         </main>
     </div>
 </div>
+<script>
+    const purchasePaidAmount = document.getElementById("paid-amount");
+    const purchasePaymentFields = document.querySelectorAll(".purchase-payment-destination");
+    const purchaseDestination = document.getElementById("purchase-invoice-destination");
+    const purchasePaymentMethod = document.getElementById("purchase-invoice-payment-method");
+    const updatePurchasePaymentFields = () => {
+        const hasPayment = Number(purchasePaidAmount.value) > 0;
+        purchasePaymentFields.forEach((field) => { field.hidden = !hasPayment; });
+        purchaseDestination.required = hasPayment;
+        purchasePaymentMethod.required = hasPayment;
+    };
+    purchasePaidAmount.addEventListener("input", updatePurchasePaymentFields);
+    updatePurchasePaymentFields();
+</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/modules/purchases/purchases.js') }}" defer></script>

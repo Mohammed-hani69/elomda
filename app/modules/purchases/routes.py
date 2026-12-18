@@ -25,6 +25,8 @@ from app.modules.purchases.models import (
 from app.modules.purchases.services import PurchaseError, PurchaseService
 from app.modules.inventory.services import InventoryError
 from app.modules.suppliers.models import Supplier
+from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
+from app.modules.treasury.services import TreasuryError, TreasuryService
 from app.modules.units.models import Unit
 
 
@@ -414,6 +416,9 @@ def create_invoice():
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name.asc()).all()
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.name.asc()).all()
     approved_orders = PurchaseOrder.query.filter_by(status="approved").order_by(PurchaseOrder.created_at.desc()).all()
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
 
     if request.method == "POST":
         try:
@@ -436,6 +441,15 @@ def create_invoice():
                     key = (order_item.product_id, order_item.unit_id)
                     order_items_by_product_unit.setdefault(key, []).append(order_item)
 
+            paid_amount = parse_decimal(request.form.get("paid_amount"), "0")
+            destination_fields = {}
+            payment_method = None
+            if paid_amount is None or paid_amount < 0:
+                raise PurchaseError("قيمة المدفوع غير صحيحة")
+            if paid_amount > 0:
+                destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
+                payment_method = TreasuryService.validate_payment_method(request.form.get("payment_method"))
+
             invoice = PurchaseInvoice(
                 reference=f"TMP-{uuid4().hex}",
                 purchase_order_id=purchase_order_id,
@@ -445,7 +459,9 @@ def create_invoice():
                 discount_amount=parse_decimal(request.form.get("discount_amount"), "0"),
                 extra_expenses=parse_decimal(request.form.get("extra_expenses"), "0"),
                 tax_amount=parse_decimal(request.form.get("tax_amount"), "0"),
-                paid_amount=parse_decimal(request.form.get("paid_amount"), "0"),
+                paid_amount=paid_amount,
+                **destination_fields,
+                payment_method=payment_method,
                 created_by_id=get_current_user().id,
             )
             db.session.add(invoice)
@@ -501,10 +517,12 @@ def create_invoice():
             invoice.total_amount = subtotal + (invoice.extra_expenses or 0) - (invoice.discount_amount or 0) + (invoice.tax_amount or 0)
             if invoice.payment_type == "cash" and invoice.paid_amount != invoice.total_amount:
                 raise PurchaseError("يجب أن تكون دفعة الفاتورة النقدية مساوية للإجمالي")
+            if invoice.paid_amount > invoice.total_amount:
+                raise PurchaseError("المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة")
             db.session.commit()
             flash("تم إنشاء فاتورة المشتريات", "success")
             return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
-        except (PurchaseError, TypeError, ValueError) as error:
+        except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
@@ -513,6 +531,9 @@ def create_invoice():
         suppliers=suppliers,
         warehouses=warehouses,
         approved_orders=approved_orders,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
         purchase_reference=next_purchase_reference(PurchaseInvoice, "PINV"),
     )
 
@@ -583,7 +604,7 @@ def approve_invoice(invoice_id):
     try:
         PurchaseService.approve_invoice(invoice, get_current_user().id)
         approved = True
-    except (PurchaseError, InventoryError) as error:
+    except (PurchaseError, InventoryError, TreasuryError) as error:
         db.session.rollback()
         flash(str(error), "error")
     if approved:
@@ -758,17 +779,22 @@ def print_purchase_return(return_id):
 def payments():
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name.asc()).all()
     invoices = PurchaseInvoice.query.filter(PurchaseInvoice.status.in_(["approved", "paid"])).order_by(PurchaseInvoice.created_at.desc()).all()
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
 
     if request.method == "POST":
         try:
             invoice = db.session.get(PurchaseInvoice, int(request.form.get("purchase_invoice_id") or 0)) if request.form.get("purchase_invoice_id") else None
             supplier_id = int(request.form.get("supplier_id") or (invoice.supplier_id if invoice else 0))
+            destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
             payment = SupplierPayment(
                 reference=request.form.get("reference", "").strip(),
                 supplier_id=supplier_id,
                 purchase_invoice_id=invoice.id if invoice else None,
+                **destination_fields,
                 amount=parse_decimal(request.form.get("amount"), "0"),
-                payment_method=request.form.get("payment_method", "cash"),
+                payment_method=TreasuryService.validate_payment_method(request.form.get("payment_method")),
                 notes=request.form.get("notes", "").strip() or None,
                 created_by_id=get_current_user().id,
             )
@@ -779,9 +805,17 @@ def payments():
             PurchaseService.create_payment(payment, get_current_user().id)
             flash("تم تسجيل دفعة المورد", "success")
             return redirect(url_for("purchases.payments"))
-        except (PurchaseError, TypeError, ValueError) as error:
+        except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
     payments = SupplierPayment.query.order_by(SupplierPayment.payment_date.desc()).limit(100).all()
-    return render_template("modules/purchases/payments.html", suppliers=suppliers, invoices=invoices, payments=payments)
+    return render_template(
+        "modules/purchases/payments.html",
+        suppliers=suppliers,
+        invoices=invoices,
+        payments=payments,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
+    )

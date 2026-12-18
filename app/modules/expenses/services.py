@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from app.extensions import db
 from app.modules.accounting.services import AccountingError, AccountingService
 from app.modules.expenses.models import Expense, ExpensePayment
+from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
 class ExpenseError(ValueError):
@@ -55,35 +56,33 @@ class ExpenseService:
         if paid + payment.amount > expense.total_amount:
             raise ExpenseError("دفعات المصروف تتجاوز إجمالي المصروف")
 
+        try:
+            payment.payment_method = TreasuryService.validate_payment_method(payment.payment_method)
+        except TreasuryError as error:
+            raise ExpenseError(str(error))
         from app.modules.accounting.models import Account
         accrued_account = Account.query.filter_by(code="2102").first()
         if accrued_account is None:
             raise ExpenseError("حساب المصروفات المستحقة غير معرف")
 
-        if payment.cashbox_id:
-            from app.modules.treasury.models import Cashbox
-            cashbox = db.session.get(Cashbox, payment.cashbox_id)
-            account = Account.query.filter_by(code=f"CASH-{cashbox.code}").first() if cashbox else None
-        else:
-            from app.modules.treasury.models import BankAccount
-            bank = db.session.get(BankAccount, payment.bank_account_id)
-            account = Account.query.filter_by(code=f"BANK-{bank.code}").first() if bank else None
-
-        if account is None:
-            raise ExpenseError("حساب الخزينة أو البنك غير موجود")
-
-        entry = AccountingService.create_entry(
+        from app.modules.treasury.models import TreasuryVoucher
+        voucher = TreasuryVoucher(
             reference=f"EXPP-{payment.reference}",
+            voucher_type="payment",
+            counter_account_id=accrued_account.id,
+            cashbox_id=payment.cashbox_id,
+            bank_account_id=payment.bank_account_id,
+            wallet_account_id=payment.wallet_account_id,
+            payment_method=payment.payment_method,
+            amount=payment.amount,
+            status="draft",
             description=f"سداد مصروف {expense.reference}",
-            source_type="expense_payment",
-            source_id=payment.id,
-            lines=(
-                {"account_id": accrued_account.id, "debit": payment.amount, "credit": 0, "description": "سداد مصروف"},
-                {"account_id": account.id, "debit": 0, "credit": payment.amount, "description": payment.reference},
-            ),
             created_by_id=approved_by_id,
         )
-        AccountingService.approve_entry(entry, approved_by_id)
+        db.session.add(voucher)
+        db.session.flush()
+        TreasuryService.approve_voucher(voucher, approved_by_id, commit=False)
+        payment.treasury_voucher_id = voucher.id
         payment.status = "approved"
         db.session.commit()
         return payment

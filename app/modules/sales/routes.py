@@ -23,6 +23,8 @@ from app.modules.sales.models import (
     SalesReturnLine,
 )
 from app.modules.sales.services import SalesError, SalesService
+from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
+from app.modules.treasury.services import TreasuryError, TreasuryService
 from app.numbers import format_number
 
 
@@ -260,12 +262,24 @@ def invoices():
 def create_invoice():
     customers = Customer.query.filter_by(is_active=True).order_by(Customer.name.asc()).all()
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.name.asc()).all()
+    cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
+    banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
 
     if request.method == "POST":
         try:
             lines = line_items()
             if not lines:
                 raise SalesError("يجب إضافة صنف واحد على الأقل")
+
+            paid_amount = decimal(request.form.get("paid_amount"), "0")
+            destination_fields = {}
+            payment_method = None
+            if paid_amount is None or paid_amount < 0:
+                raise SalesError("قيمة المدفوع غير صحيحة")
+            if paid_amount > 0:
+                destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
+                payment_method = TreasuryService.validate_payment_method(request.form.get("payment_method"))
 
             invoice = SalesInvoice(
                 reference=f"TMP-{uuid4().hex}",
@@ -274,7 +288,9 @@ def create_invoice():
                 payment_type=request.form.get("payment_type", "credit"),
                 discount_amount=decimal(request.form.get("discount_amount"), "0"),
                 tax_amount=decimal(request.form.get("tax_amount"), "0"),
-                paid_amount=decimal(request.form.get("paid_amount"), "0"),
+                paid_amount=paid_amount,
+                **destination_fields,
+                payment_method=payment_method,
                 created_by_id=get_current_user().id,
             )
             db.session.add(invoice)
@@ -322,7 +338,7 @@ def create_invoice():
             db.session.commit()
             flash("تم إنشاء فاتورة البيع وخصم الكميات من المخزن", "success")
             return redirect(url_for("sales.invoice_detail", invoice_id=invoice.id))
-        except (SalesError, ValueError, TypeError) as error:
+        except (SalesError, TreasuryError, ValueError, TypeError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
@@ -330,6 +346,9 @@ def create_invoice():
         "modules/sales/invoice_form.html",
         customers=customers,
         warehouses=warehouses,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
         invoice_reference=next_invoice_reference(),
     )
 

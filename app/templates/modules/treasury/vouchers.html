@@ -12,40 +12,13 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main treasury-page-main">
+            {% include "modules/treasury/_nav.html" %}
             <div class="page-heading">
-                <div><p class="page-eyebrow">الخزينة والبنوك</p><div class="accounting-page-title"><h1>سندات القبض والصرف</h1>{{ help_tip('تسجل السندات حركة الأموال: سند القبض لإثبات مبلغ داخل إلى الخزينة أو البنك، وسند الصرف لإثبات مبلغ خارج منهما.') }}</div></div>
-                {% if current_user and 'treasury.manage' in current_user.permissions %}
-                <button class="primary-button" id="toggle-treasury-form" type="button" aria-expanded="false" aria-controls="treasury-form">إنشاء سند</button>
-                {% endif %}
+                <div><p class="page-eyebrow">الخزينة والبنوك</p><div class="accounting-page-title"><h1>سندات القبض والصرف</h1>{{ help_tip('تُنشأ السندات تلقائيًا عند تسجيل دفعات العملاء والموردين والمصروفات أو اعتماد الفواتير، وتظهر هنا للمراجعة.') }}</div></div>
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="notice {{ category }}">{{ message }}</div>
             {% endfor %}
-            {% if current_user and 'treasury.manage' in current_user.permissions %}
-            <form class="panel form-panel treasury-form" id="treasury-form" method="post" hidden>
-                <section class="form-section">
-                    <div class="accounting-section-heading"><h2>بيانات السند</h2>{{ help_tip('حدد نوع السند ومرجعه والطرف أو المستند المرتبط به لتوثيق الحركة المالية.') }}</div>
-                    <div class="form-grid">
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-reference">رقم السند</label>{{ help_tip('مرجع فريد تستخدمه للبحث عن السند ومراجعته لاحقًا.') }}</div><input id="voucher-reference" name="reference" required></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-type">نوع السند</label>{{ help_tip('اختر قبضًا لتسجيل مبلغ وارد، أو صرفًا لتسجيل مبلغ مدفوع.') }}</div><select id="voucher-type" name="voucher_type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-party-type">الطرف</label>{{ help_tip('حدد ما إذا كانت الحركة مرتبطة بعميل أو مورد؛ يمكن تركه دون تحديد.') }}</div><select id="voucher-party-type" name="party_type"><option value="">بدون طرف</option><option value="customer">عميل</option><option value="supplier">مورد</option></select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-party-id">رقم الطرف</label>{{ help_tip('أدخل رقم سجل العميل أو المورد المرتبط بالسند عند تحديد نوع الطرف.') }}</div><input id="voucher-party-id" name="party_id" type="number" min="1"></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-invoice-type">نوع المستند المرتبط</label>{{ help_tip('حدد نوع الفاتورة التي تفسر هذه الحركة، إن كان السند مرتبطًا بفاتورة بيع أو شراء.') }}</div><select id="voucher-invoice-type" name="invoice_type"><option value="">بدون مستند</option><option value="sales_invoice">فاتورة بيع</option><option value="purchase_invoice">فاتورة شراء</option></select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-invoice-id">رقم المستند</label>{{ help_tip('أدخل رقم سجل الفاتورة المرتبطة بالسند عند اختيار نوع المستند.') }}</div><input id="voucher-invoice-id" name="invoice_id" type="number" min="1"></div>
-                    </div>
-                </section>
-                <section class="form-section">
-                    <div class="accounting-section-heading"><h2>جهة الحركة والمبلغ</h2>{{ help_tip('اختر جهة مالية واحدة فقط، خزينة أو حسابًا بنكيًا، ثم أدخل قيمة الحركة.') }}</div>
-                    <div class="form-grid">
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-cashbox">الخزينة</label>{{ help_tip('اختر الخزينة التي استلمت المبلغ أو صرفته. اترك البنك فارغًا عند استخدام الخزينة.') }}</div><select id="voucher-cashbox" name="cashbox_id"><option value="">بدون خزينة</option>{% for cashbox in cashboxes %}<option value="{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-bank">البنك</label>{{ help_tip('اختر الحساب البنكي الذي استلم المبلغ أو صرفه. اترك الخزينة فارغة عند استخدام البنك.') }}</div><select id="voucher-bank" name="bank_account_id"><option value="">بدون بنك</option>{% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-amount">المبلغ</label>{{ help_tip('قيمة المبلغ المسجل في السند؛ يجب أن تكون أكبر من صفر.') }}</div><input id="voucher-amount" name="amount" type="number" step="0.0001" min="0.0001" required></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="voucher-description">البيان</label>{{ help_tip('وصف مختصر لسبب السند أو تفاصيل الحركة المالية.') }}</div><input id="voucher-description" name="description"></div>
-                    </div>
-                </section>
-                <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">اعتماد السند</button>{{ help_tip('يحفظ السند ويعتمده مباشرة، ثم يسجل أثره المالي.') }}</div></div>
-            </form>
-            {% endif %}
             <section class="panel treasury-list-panel">
                 <div class="accounting-section-heading"><h2>السندات المسجلة</h2>{{ help_tip('تعرض آخر السندات المسجلة ونوع كل حركة ومبلغها وجهتها وحالتها.') }}</div>
                 <div class="table-wrap"><table>
@@ -53,33 +26,19 @@
                         <th>المرجع {{ help_tip('رقم السند المستخدم للتعريف به.') }}</th>
                         <th>النوع {{ help_tip('يوضح ما إذا كان السند يسجل قبضًا أو صرفًا.') }}</th>
                         <th>المبلغ {{ help_tip('قيمة الحركة المالية المسجلة.') }}</th>
-                        <th>الخزينة/البنك {{ help_tip('الجهة المالية التي تم تسجيل الحركة عليها.') }}</th>
+                        <th>الحساب المالي</th>
+                        <th>طريقة الدفع</th>
                         <th>الحالة {{ help_tip('حالة معالجة السند في النظام.') }}</th>
                         <th>التاريخ {{ help_tip('تاريخ إنشاء السند.') }}</th>
                     </tr></thead>
                     <tbody>{% for voucher in vouchers %}
-                    <tr><td><strong>{{ voucher.reference }}</strong></td><td><span class="status {{ 'active' if voucher.voucher_type == 'receipt' else 'inactive' }}">{{ 'قبض' if voucher.voucher_type == 'receipt' else 'صرف' }}</span></td><td>{{ voucher.amount|number }}</td><td>{{ voucher.cashbox.name if voucher.cashbox else (voucher.bank_account.name if voucher.bank_account else '-') }}</td><td>{{ voucher.status }}</td><td>{{ voucher.created_at.strftime('%Y-%m-%d') }}</td></tr>
+                    <tr><td><strong>{{ voucher.reference }}</strong></td><td><span class="status {{ 'active' if voucher.voucher_type == 'receipt' else 'inactive' }}">{{ 'قبض' if voucher.voucher_type == 'receipt' else 'صرف' }}</span></td><td>{{ voucher.amount|number }}</td><td>{{ voucher.cashbox.name if voucher.cashbox else (voucher.bank_account.name if voucher.bank_account else (voucher.wallet_account.name if voucher.wallet_account else '-')) }}</td><td>{{ voucher.payment_method or '-' }}</td><td>{{ voucher.status }}</td><td>{{ voucher.created_at.strftime('%Y-%m-%d') }}</td></tr>
                     {% else %}
-                    <tr><td colspan="6"><div class="empty-state">لا توجد سندات خزينة</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state">لا توجد سندات خزينة</div></td></tr>
                     {% endfor %}</tbody>
                 </table></div>
             </section>
         </main>
     </div>
 </div>
-{% endblock %}
-{% block scripts %}
-{% if current_user and 'treasury.manage' in current_user.permissions %}
-<script>
-    const treasuryFormToggle = document.getElementById("toggle-treasury-form");
-    const treasuryForm = document.getElementById("treasury-form");
-    treasuryFormToggle.addEventListener("click", () => {
-        const isOpening = treasuryForm.hidden;
-        treasuryForm.hidden = !isOpening;
-        treasuryFormToggle.setAttribute("aria-expanded", String(isOpening));
-        treasuryFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إنشاء سند";
-        if (isOpening) document.getElementById("voucher-reference").focus();
-    });
-</script>
-{% endif %}
 {% endblock %}

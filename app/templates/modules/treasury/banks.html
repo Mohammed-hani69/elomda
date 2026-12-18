@@ -12,6 +12,7 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main treasury-page-main">
+            {% include "modules/treasury/_nav.html" %}
             <div class="page-heading">
                 <div><p class="page-eyebrow">الخزينة والبنوك</p><div class="accounting-page-title"><h1>الحسابات البنكية</h1>{{ help_tip('إدارة الحسابات البنكية التي تُستخدم لتسجيل أرصدة البنك وحركات القبض والصرف والتحويل.') }}</div></div>
                 {% if current_user and 'treasury.manage' in current_user.permissions %}
@@ -24,32 +25,34 @@
             {% if current_user and 'treasury.manage' in current_user.permissions %}
             <form class="panel form-panel treasury-form" id="treasury-form" method="post" hidden>
                 <section class="form-section">
-                    <div class="accounting-section-heading"><h2>بيانات الحساب البنكي</h2>{{ help_tip('أدخل معلومات الحساب كما تظهر في سجلات البنك، مع رصيده الافتتاحي إن وجد.') }}</div>
+                    <div class="accounting-section-heading"><h2>بيانات الحساب البنكي</h2>{{ help_tip('أدخل اسم الحساب والبنك ورصيده الافتتاحي إن وجد.') }}</div>
                     <div class="form-grid">
-                        <div class="form-field"><div class="accounting-field-label"><label for="bank-code">رمز الحساب</label>{{ help_tip('رمز فريد للتعرف على الحساب البنكي داخل النظام.') }}</div><input id="bank-code" name="code" required></div>
+                        <div class="form-field"><label>رمز الحساب</label><small class="form-help">يُنشأ الرمز تلقائيًا عند حفظ الحساب.</small></div>
                         <div class="form-field"><div class="accounting-field-label"><label for="bank-name">اسم الحساب</label>{{ help_tip('اسم داخلي واضح للحساب يظهر في قوائم السندات والتحويلات.') }}</div><input id="bank-name" name="name" required></div>
                         <div class="form-field"><div class="accounting-field-label"><label for="bank-institution">البنك</label>{{ help_tip('اسم المؤسسة البنكية التي تحتفظ بهذا الحساب.') }}</div><input id="bank-institution" name="bank_name"></div>
-                        <div class="form-field"><div class="accounting-field-label"><label for="bank-account-number">رقم الحساب</label>{{ help_tip('رقم الحساب لدى البنك للرجوع إليه ومطابقته مع المستندات البنكية.') }}</div><input id="bank-account-number" name="account_number"></div>
                         <div class="form-field"><div class="accounting-field-label"><label for="bank-opening-balance">الرصيد الافتتاحي</label>{{ help_tip('الرصيد الموجود في الحساب عند بدء تسجيله في النظام.') }}</div><input id="bank-opening-balance" name="opening_balance" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="bank-opening-date">تاريخ الرصيد الافتتاحي</label><input id="bank-opening-date" name="opening_balance_date" type="date" value="{{ today }}"></div>
+                        <label class="form-field treasury-active-field"><input type="checkbox" name="is_active" checked> حساب نشط ومتاح للاستخدام</label>
                     </div>
                 </section>
                 <div class="form-actions"><div class="accounting-button-help"><button class="primary-button" type="submit">حفظ الحساب البنكي</button>{{ help_tip('يحفظ بيانات الحساب ويضيفه إلى قائمة الحسابات البنكية المتاحة.') }}</div></div>
             </form>
             {% endif %}
             <section class="panel treasury-list-panel">
-                <div class="accounting-section-heading"><h2>الحسابات البنكية المسجلة</h2>{{ help_tip('تعرض الحسابات البنكية وأسماء البنوك وأرقام الحسابات وأرصدتها الافتتاحية.') }}</div>
+                <div class="accounting-section-heading"><h2>الحسابات البنكية المسجلة</h2>{{ help_tip('تعرض الحسابات البنكية وأسماء البنوك وأرصدتها الافتتاحية.') }}</div>
                 <div class="table-wrap"><table>
                     <thead><tr>
                         <th>الكود {{ help_tip('الرمز الفريد للحساب البنكي داخل النظام.') }}</th>
                         <th>الاسم {{ help_tip('الاسم الداخلي للحساب البنكي.') }}</th>
                         <th>البنك {{ help_tip('المؤسسة التي يتبع لها الحساب.') }}</th>
-                        <th>رقم الحساب {{ help_tip('رقم الحساب كما هو مسجل لدى البنك.') }}</th>
-                        <th>الرصيد الافتتاحي {{ help_tip('الرصيد المسجل عند إنشاء الحساب البنكي.') }}</th>
+                        <th>الرصيد الافتتاحي</th>
+                        <th>تاريخ الرصيد</th>
+                        <th>الحالة</th>
                     </tr></thead>
                     <tbody>{% for bank in banks %}
-                    <tr><td><span class="tag code-tag">{{ bank.code }}</span></td><td>{{ bank.name }}</td><td>{{ bank.bank_name or '-' }}</td><td>{{ bank.account_number or '-' }}</td><td>{{ bank.opening_balance|number }}</td></tr>
+                    <tr><td><span class="tag code-tag">{{ bank.code }}</span></td><td>{{ bank.name }}</td><td>{{ bank.bank_name or '-' }}</td><td>{{ bank.opening_balance|number }}</td><td>{{ bank.opening_balance_date.strftime('%Y-%m-%d') if bank.opening_balance_date else '-' }}</td><td><span class="status {{ 'active' if bank.is_active else 'inactive' }}">{{ 'نشط' if bank.is_active else 'معطل' }}</span></td></tr>
                     {% else %}
-                    <tr><td colspan="5"><div class="empty-state">لا توجد حسابات بنكية</div></td></tr>
+                    <tr><td colspan="6"><div class="empty-state">لا توجد حسابات بنكية</div></td></tr>
                     {% endfor %}</tbody>
                 </table></div>
             </section>
@@ -67,7 +70,7 @@
         treasuryForm.hidden = !isOpening;
         treasuryFormToggle.setAttribute("aria-expanded", String(isOpening));
         treasuryFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إضافة حساب بنكي";
-        if (isOpening) document.getElementById("bank-code").focus();
+        if (isOpening) document.getElementById("bank-name").focus();
     });
 </script>
 {% endif %}

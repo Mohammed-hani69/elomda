@@ -66,6 +66,11 @@ class PurchaseInvoice(db.Model):
     subtotal = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     total_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     paid_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
+    cashbox_id = db.Column(db.Integer, db.ForeignKey("cashboxes.id", ondelete="RESTRICT"), nullable=True)
+    bank_account_id = db.Column(db.Integer, db.ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=True)
+    wallet_account_id = db.Column(db.Integer, db.ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=True)
+    payment_method = db.Column(db.String(30), nullable=True)
+    treasury_voucher_id = db.Column(db.Integer, db.ForeignKey("treasury_vouchers.id", ondelete="RESTRICT"), nullable=True, unique=True)
     invoice_date = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     due_date = db.Column(db.DateTime(timezone=True), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
@@ -75,6 +80,10 @@ class PurchaseInvoice(db.Model):
     purchase_order = db.relationship("PurchaseOrder")
     supplier = db.relationship("Supplier")
     warehouse = db.relationship("Warehouse")
+    cashbox = db.relationship("Cashbox")
+    bank_account = db.relationship("BankAccount")
+    wallet_account = db.relationship("WalletAccount")
+    treasury_voucher = db.relationship("TreasuryVoucher")
     created_by = db.relationship("User")
 
     __table_args__ = (
@@ -186,6 +195,10 @@ class SupplierPayment(db.Model):
     reference = db.Column(db.String(100), nullable=False, unique=True)
     supplier_id = db.Column(db.Integer, db.ForeignKey("suppliers.id", ondelete="RESTRICT"), nullable=False)
     purchase_invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id", ondelete="SET NULL"), nullable=True)
+    cashbox_id = db.Column(db.Integer, db.ForeignKey("cashboxes.id", ondelete="RESTRICT"), nullable=True)
+    bank_account_id = db.Column(db.Integer, db.ForeignKey("bank_accounts.id", ondelete="RESTRICT"), nullable=True)
+    wallet_account_id = db.Column(db.Integer, db.ForeignKey("wallet_accounts.id", ondelete="RESTRICT"), nullable=True)
+    treasury_voucher_id = db.Column(db.Integer, db.ForeignKey("treasury_vouchers.id", ondelete="RESTRICT"), nullable=True, unique=True)
     amount = db.Column(db.Numeric(18, 4), nullable=False)
     payment_method = db.Column(db.String(30), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="posted")
@@ -195,9 +208,22 @@ class SupplierPayment(db.Model):
 
     supplier = db.relationship("Supplier")
     purchase_invoice = db.relationship("PurchaseInvoice")
+    cashbox = db.relationship("Cashbox")
+    bank_account = db.relationship("BankAccount")
+    wallet_account = db.relationship("WalletAccount")
+    treasury_voucher = db.relationship("TreasuryVoucher")
     created_by = db.relationship("User")
 
-    __table_args__ = (CheckConstraint("amount > 0", name="ck_supplier_payments_amount"),)
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_supplier_payments_amount"),
+        CheckConstraint(
+            "(cashbox_id is null and bank_account_id is null and wallet_account_id is null) or "
+            "(cashbox_id is not null and bank_account_id is null and wallet_account_id is null) or "
+            "(cashbox_id is null and bank_account_id is not null and wallet_account_id is null) or "
+            "(cashbox_id is null and bank_account_id is null and wallet_account_id is not null)",
+            name="ck_supplier_payments_destination",
+        ),
+    )
 
 
 class PurchasePriceHistory(db.Model):

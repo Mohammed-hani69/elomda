@@ -9,7 +9,7 @@ from app.modules.auth.services import get_current_user
 from app.modules.customers.models import Customer, CustomerCategory, CustomerTransaction
 from app.modules.customers.services import CustomerPaymentService, CustomerService
 from app.modules.sales.models import CustomerPayment, SalesInvoice
-from app.modules.treasury.models import BankAccount, Cashbox
+from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
 
 
 customers_bp = Blueprint("customers", __name__, url_prefix="/customers")
@@ -99,6 +99,7 @@ def create_payment(customer_id):
                 customer=customer,
                 amount_value=request.form.get("amount"),
                 destination=request.form.get("destination"),
+                payment_method=request.form.get("payment_method"),
                 notes=request.form.get("notes", ""),
                 created_by_id=get_current_user().id,
             )
@@ -124,6 +125,7 @@ def create_payment(customer_id):
     )
     cashboxes = Cashbox.query.filter_by(is_active=True).order_by(Cashbox.name.asc()).all()
     banks = BankAccount.query.filter_by(is_active=True).order_by(BankAccount.name.asc()).all()
+    wallets = WalletAccount.query.filter_by(is_active=True).order_by(WalletAccount.name.asc()).all()
     return render_template(
         "modules/customers/payment_form.html",
         customer=customer,
@@ -133,8 +135,10 @@ def create_payment(customer_id):
         payment_limit=min(balance, invoice_balance),
         cashboxes=cashboxes,
         banks=banks,
+        wallets=wallets,
         form_amount=request.form.get("amount", ""),
         form_destination=request.form.get("destination", ""),
+        form_payment_method=request.form.get("payment_method", "cash"),
         form_notes=request.form.get("notes", ""),
     )
 

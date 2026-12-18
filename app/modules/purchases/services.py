@@ -19,6 +19,7 @@ from app.modules.purchases.models import (
     SupplierPayment,
 )
 from app.modules.suppliers.models import SupplierTransaction
+from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
 class PurchaseError(ValueError):
@@ -124,6 +125,32 @@ class PurchaseService:
                 description="اعتماد فاتورة مشتريات",
                 created_by_id=approved_by_id,
             ))
+        if invoice.paid_amount > 0 and invoice.treasury_voucher_id is None:
+            if invoice.payment_method is None or not any((
+                invoice.cashbox_id,
+                invoice.bank_account_id,
+                invoice.wallet_account_id,
+            )):
+                raise PurchaseError("حدد حساب دفع الفاتورة وطريقة الدفع قبل اعتمادها")
+            payment = SupplierPayment(
+                reference=f"PAY-{invoice.reference}",
+                supplier_id=invoice.supplier_id,
+                purchase_invoice_id=invoice.id,
+                amount=invoice.paid_amount,
+                payment_method=invoice.payment_method,
+                cashbox_id=invoice.cashbox_id,
+                bank_account_id=invoice.bank_account_id,
+                wallet_account_id=invoice.wallet_account_id,
+                status="draft",
+                notes="دفعة مسجلة مع اعتماد فاتورة المشتريات",
+                created_by_id=approved_by_id,
+            )
+            db.session.add(payment)
+            db.session.flush()
+            PurchaseService.create_payment(payment, approved_by_id, update_invoice=False, commit=False)
+            invoice.treasury_voucher_id = payment.treasury_voucher_id
+            if invoice.paid_amount == invoice.total_amount:
+                invoice.status = "paid"
         db.session.commit()
         return invoice
 
@@ -358,7 +385,7 @@ class PurchaseService:
         return purchase_return
 
     @staticmethod
-    def create_payment(payment, approved_by_id):
+    def create_payment(payment, approved_by_id, update_invoice=True, commit=True):
         existing = SupplierTransaction.query.filter_by(
             source_type="supplier_payment",
             source_id=payment.id,
@@ -369,16 +396,27 @@ class PurchaseService:
 
         if payment.amount <= 0:
             raise PurchaseError("قيمة الدفع يجب أن تكون أكبر من صفر")
+        try:
+            payment.payment_method = TreasuryService.validate_payment_method(payment.payment_method)
+        except TreasuryError as error:
+            raise PurchaseError(str(error))
 
         invoice = payment.purchase_invoice
         if invoice:
-            if invoice.status != "approved":
+            if invoice.supplier_id != payment.supplier_id:
+                raise PurchaseError("المورد المحدد لا يطابق مورد الفاتورة")
+            if invoice.status not in ("approved", "paid"):
                 raise PurchaseError("يجب اعتماد فاتورة المشتريات قبل سدادها")
-            unpaid = invoice.total_amount - invoice.paid_amount
-            if payment.amount > unpaid:
-                raise PurchaseError("قيمة الدفعة تتجاوز رصيد الفاتورة")
-            invoice.paid_amount += payment.amount
-            if invoice.paid_amount == invoice.total_amount:
+            if update_invoice:
+                unpaid = invoice.total_amount - invoice.paid_amount
+                if payment.amount > unpaid:
+                    raise PurchaseError("قيمة الدفعة تتجاوز رصيد الفاتورة")
+                invoice.paid_amount += payment.amount
+                if invoice.paid_amount == invoice.total_amount:
+                    invoice.status = "paid"
+            elif payment.amount > invoice.paid_amount:
+                raise PurchaseError("الدفعة المسجلة تتجاوز المبلغ المدفوع في الفاتورة")
+            elif invoice.paid_amount == invoice.total_amount:
                 invoice.status = "paid"
 
         db.session.flush()
@@ -393,5 +431,26 @@ class PurchaseService:
             description=f"سند دفع مورد - {payment.payment_method}",
             created_by_id=approved_by_id,
         ))
-        db.session.commit()
+        from app.modules.treasury.models import TreasuryVoucher
+        voucher = TreasuryVoucher(
+            reference=f"SUP-PAY-{payment.reference}",
+            voucher_type="payment",
+            party_type="supplier",
+            party_id=payment.supplier_id,
+            cashbox_id=payment.cashbox_id,
+            bank_account_id=payment.bank_account_id,
+            wallet_account_id=payment.wallet_account_id,
+            payment_method=payment.payment_method,
+            amount=payment.amount,
+            status="draft",
+            description=f"سداد للمورد {payment.supplier.name}",
+            created_by_id=approved_by_id,
+        )
+        db.session.add(voucher)
+        db.session.flush()
+        TreasuryService.approve_voucher(voucher, approved_by_id, commit=False)
+        payment.treasury_voucher_id = voucher.id
+        payment.status = "approved"
+        if commit:
+            db.session.commit()
         return payment

@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.extensions import db
 from app.modules.accounting.services import AccountingError, AccountingService
-from app.modules.treasury.models import BankAccount, Cashbox, TreasuryTransfer, TreasuryVoucher
+from app.modules.treasury.models import BankAccount, Cashbox, TreasuryTransfer, TreasuryVoucher, WalletAccount
 
 
 class TreasuryError(ValueError):
@@ -10,6 +10,15 @@ class TreasuryError(ValueError):
 
 
 class TreasuryService:
+    PAYMENT_METHODS = {
+        "cash": "نقدي",
+        "bank_transfer": "تحويل بنكي",
+        "instapay": "إنستاباي",
+        "wallet": "محفظة إلكترونية",
+        "check": "شيك",
+        "other": "أخرى",
+    }
+
     @staticmethod
     def decimal_amount(value):
         try:
@@ -28,9 +37,15 @@ class TreasuryService:
             raise TreasuryError("لا يمكن اعتماد سند ملغي")
 
         amount = TreasuryService.decimal_amount(voucher.amount)
-        account_id = TreasuryService._treasury_account_id(voucher.cashbox_id, voucher.bank_account_id)
+        account_id = TreasuryService._treasury_account_id(
+            voucher.cashbox_id,
+            voucher.bank_account_id,
+            voucher.wallet_account_id,
+        )
+        if account_id is None:
+            raise TreasuryError("حساب الخزينة أو البنك أو المحفظة غير مربوط بحساب محاسبي نشط")
 
-        party_account_id = TreasuryService._party_account_id(voucher.party_type)
+        party_account_id = voucher.counter_account_id or TreasuryService._party_account_id(voucher.party_type)
         if party_account_id is None:
             raise TreasuryError("حساب الطرف غير معروف")
 
@@ -68,6 +83,8 @@ class TreasuryService:
             return transfer
 
         amount = TreasuryService.decimal_amount(transfer.amount)
+        if transfer.from_type == transfer.to_type and transfer.from_id == transfer.to_id:
+            raise TreasuryError("لا يمكن التحويل إلى نفس الحساب")
         source_account_id = TreasuryService._destination_account_id(transfer.from_type, transfer.from_id)
         target_account_id = TreasuryService._destination_account_id(transfer.to_type, transfer.to_id)
         if source_account_id is None or target_account_id is None:
@@ -90,20 +107,103 @@ class TreasuryService:
         return transfer
 
     @staticmethod
-    def _treasury_account_id(cashbox_id, bank_account_id):
+    def _treasury_account_id(cashbox_id, bank_account_id, wallet_account_id=None):
         if cashbox_id:
             cashbox = db.session.get(Cashbox, cashbox_id)
             if cashbox:
-                account = __import__("app.modules.accounting.models", fromlist=["Account"]).Account.query.filter_by(code=f"CASH-{cashbox.code}").first()
-                if account:
-                    return account.id
+                if cashbox.account_id and cashbox.account.is_active:
+                    return cashbox.account_id
+                return TreasuryService._account_for_destination(
+                    f"CASH-{cashbox.code}",
+                    f"خزينة - {cashbox.name}",
+                    cashbox.account_id,
+                )
         if bank_account_id:
             bank = db.session.get(BankAccount, bank_account_id)
             if bank:
-                account = __import__("app.modules.accounting.models", fromlist=["Account"]).Account.query.filter_by(code=f"BANK-{bank.code}").first()
-                if account:
+                if bank.account_id and bank.account.is_active:
+                    return bank.account_id
+                return TreasuryService._account_for_destination(
+                    f"BANK-{bank.code}",
+                    f"بنك - {bank.name}",
+                    bank.account_id,
+                )
+        if wallet_account_id:
+            wallet = db.session.get(WalletAccount, wallet_account_id)
+            if wallet:
+                from app.modules.accounting.models import Account
+                if wallet.account_id and wallet.account.is_active:
+                    return wallet.account_id
+                account = Account.query.filter_by(code=f"WALLET-{wallet.code}").first()
+                if account and account.is_active:
                     return account.id
         return None
+
+    @staticmethod
+    def resolve_destination(destination):
+        try:
+            destination_type, destination_id_text = destination.split(":", 1)
+            destination_id = int(destination_id_text)
+        except (AttributeError, ValueError):
+            raise TreasuryError("اختر خزينة أو حسابًا بنكيًا أو محفظة صالحة")
+
+        models = {
+            "cashbox": Cashbox,
+            "bank": BankAccount,
+            "wallet": WalletAccount,
+        }
+        model = models.get(destination_type)
+        record = db.session.get(model, destination_id) if model else None
+        if record is None or not record.is_active:
+            raise TreasuryError("الحساب المالي المختار غير موجود أو غير نشط")
+        account_id = TreasuryService._destination_account_id(destination_type, destination_id)
+        if account_id is None:
+            raise TreasuryError("اربط الحساب المالي بحساب نشط في دليل الحسابات قبل استخدامه")
+        return destination_type, record, account_id
+
+    @staticmethod
+    def destination_fields(destination):
+        destination_type, record, _ = TreasuryService.resolve_destination(destination)
+        return {
+            "cashbox_id": record.id if destination_type == "cashbox" else None,
+            "bank_account_id": record.id if destination_type == "bank" else None,
+            "wallet_account_id": record.id if destination_type == "wallet" else None,
+        }
+
+    @staticmethod
+    def validate_payment_method(value):
+        if value not in TreasuryService.PAYMENT_METHODS:
+            raise TreasuryError("اختر طريقة دفع صحيحة")
+        return value
+
+    @staticmethod
+    def _account_for_destination(code, name, account_id=None):
+        from app.modules.accounting.models import Account
+
+        if account_id:
+            account = db.session.get(Account, account_id)
+            if (
+                account is None
+                or not account.is_active
+                or account.account_type != "asset"
+                or account.normal_balance != "debit"
+            ):
+                return None
+            return account.id
+
+        account = Account.query.filter_by(code=code).first()
+        if account:
+            return account.id if account.is_active else None
+        account = Account(
+            code=code,
+            name=name,
+            account_type="asset",
+            normal_balance="debit",
+            is_active=True,
+        )
+        db.session.add(account)
+        db.session.flush()
+        return account.id
 
     @staticmethod
     def _party_account_id(party_type):
@@ -120,16 +220,35 @@ class TreasuryService:
             cashbox = db.session.get(Cashbox, destination_id)
             if cashbox:
                 from app.modules.accounting.models import Account
-                account = Account.query.filter_by(code=f"CASH-{cashbox.code}").first()
-                if account:
-                    return account.id
+                if cashbox.account_id and cashbox.account.is_active:
+                    return cashbox.account_id
+                return TreasuryService._account_for_destination(
+                    f"CASH-{cashbox.code}",
+                    f"خزينة - {cashbox.name}",
+                    cashbox.account_id,
+                )
         if destination_type == "bank":
             bank = db.session.get(BankAccount, destination_id)
             if bank:
                 from app.modules.accounting.models import Account
-                account = Account.query.filter_by(code=f"BANK-{bank.code}").first()
-                if account:
-                    return account.id
+                if bank.account_id and bank.account.is_active:
+                    return bank.account_id
+                return TreasuryService._account_for_destination(
+                    f"BANK-{bank.code}",
+                    f"بنك - {bank.name}",
+                    bank.account_id,
+                )
+        if destination_type == "wallet":
+            wallet = db.session.get(WalletAccount, destination_id)
+            if wallet:
+                from app.modules.accounting.models import Account
+                if wallet.account_id and wallet.account.is_active:
+                    return wallet.account_id
+                return TreasuryService._account_for_destination(
+                    f"WALLET-{wallet.code}",
+                    f"محفظة - {wallet.name}",
+                    wallet.account_id,
+                )
         return None
 
     @staticmethod

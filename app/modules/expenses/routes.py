@@ -7,7 +7,8 @@ from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.expenses.models import Expense, ExpenseCategory, ExpensePayment
 from app.modules.expenses.services import ExpenseError, ExpenseService
-from app.modules.treasury.models import BankAccount, Cashbox
+from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
+from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
 expenses_bp = Blueprint("expenses", __name__, url_prefix="/expenses")
@@ -92,19 +93,20 @@ def payments():
             amount = decimal(request.form.get("amount", "0"))
             if amount is None or amount <= 0:
                 raise ExpenseError("قيمة دفعة المصروف غير صحيحة")
+            destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
             payment = ExpensePayment(
                 reference=request.form.get("reference", "").strip(),
                 expense_id=int(request.form.get("expense_id") or 0),
-                cashbox_id=int(request.form.get("cashbox_id") or 0) or None,
-                bank_account_id=int(request.form.get("bank_account_id") or 0) or None,
+                **destination_fields,
                 amount=amount,
+                payment_method=TreasuryService.validate_payment_method(request.form.get("payment_method")),
                 created_by_id=get_current_user().id,
             )
             db.session.add(payment)
             db.session.flush()
             ExpenseService.approve_payment(payment, get_current_user().id)
             flash("تم اعتماد دفعة المصروف وإنشاء قيدها", "success")
-        except (ExpenseError, ValueError, TypeError) as error:
+        except (ExpenseError, TreasuryError, ValueError, TypeError) as error:
             db.session.rollback()
             flash(str(error), "error")
 
@@ -112,4 +114,12 @@ def payments():
     expenses = Expense.query.filter_by(status="approved").order_by(Expense.created_at.desc()).all()
     cashboxes = Cashbox.query.filter_by(is_active=True).all()
     banks = BankAccount.query.filter_by(is_active=True).all()
-    return render_template("modules/expenses/payments.html", payments=payments, expenses=expenses, cashboxes=cashboxes, banks=banks)
+    wallets = WalletAccount.query.filter_by(is_active=True).all()
+    return render_template(
+        "modules/expenses/payments.html",
+        payments=payments,
+        expenses=expenses,
+        cashboxes=cashboxes,
+        banks=banks,
+        wallets=wallets,
+    )

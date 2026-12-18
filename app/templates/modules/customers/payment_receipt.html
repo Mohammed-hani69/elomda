@@ -36,12 +36,16 @@
                 <span>طريقة ومكان الاستلام</span>
                 <strong>
                     {% if payment.treasury_voucher and payment.treasury_voucher.cashbox %}
-                    نقدي - {{ payment.treasury_voucher.cashbox.name }}
+                    {{ payment.treasury_voucher.cashbox.name }}
                     {% elif payment.treasury_voucher and payment.treasury_voucher.bank_account %}
-                    تحويل بنكي - {{ payment.treasury_voucher.bank_account.name }}
+                    {{ payment.treasury_voucher.bank_account.name }}
+                    {% elif payment.treasury_voucher and payment.treasury_voucher.wallet_account %}
+                    {{ payment.treasury_voucher.wallet_account.name }}
                     {% else %}
-                    {{ payment.payment_method }}
+                    {{ payment.treasury_voucher.payment_method if payment.treasury_voucher else payment.payment_method }}
                     {% endif %}
+                    —
+                    {% if payment.payment_method == 'cash' %}نقدي{% elif payment.payment_method == 'bank_transfer' %}تحويل بنكي{% elif payment.payment_method == 'instapay' %}إنستاباي{% elif payment.payment_method == 'wallet' %}محفظة إلكترونية{% elif payment.payment_method == 'check' %}شيك{% else %}أخرى{% endif %}
                 </strong>
             </div>
         </section>

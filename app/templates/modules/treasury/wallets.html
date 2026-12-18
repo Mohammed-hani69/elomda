@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "modules/accounting/_help.html" import help_tip %}
+{% block title %}المحافظ الإلكترونية - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/treasury/treasury.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main treasury-page-main">
+            {% include "modules/treasury/_nav.html" %}
+            <div class="page-heading">
+                <div><p class="page-eyebrow">حسابات استلام وصرف الأموال</p><div class="accounting-page-title"><h1>المحافظ الإلكترونية</h1>{{ help_tip('أضف المحفظة التي لها رصيد مستقل. إنستاباي طريقة تحويل وليست محفظة؛ اختر الحساب البنكي الذي وصلت إليه الحوالة.') }}</div></div>
+                {% if current_user and 'treasury.manage' in current_user.permissions %}
+                <button class="primary-button" id="toggle-wallet-form" type="button" aria-expanded="false" aria-controls="wallet-form">إضافة محفظة</button>
+                {% endif %}
+            </div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% if current_user and 'treasury.manage' in current_user.permissions %}
+            <form class="panel form-panel treasury-form" id="wallet-form" method="post" hidden>
+                <section class="form-section">
+                    <div class="accounting-section-heading"><h2>بيانات المحفظة</h2>{{ help_tip('يربط النظام المحفظة تلقائيًا بحساب أصل في دليل الحسابات عند حفظها.') }}</div>
+                    <div class="form-grid">
+                        <div class="form-field"><label for="wallet-code">رمز المحفظة</label><input id="wallet-code" name="code" required></div>
+                        <div class="form-field"><label for="wallet-name">اسم المحفظة</label><input id="wallet-name" name="name" required placeholder="مثال: محفظة الفرع الرئيسية"></div>
+                        <div class="form-field"><label for="wallet-provider">مقدم الخدمة</label><input id="wallet-provider" name="provider" placeholder="مثال: فودافون كاش"></div>
+                        <div class="form-field"><label for="wallet-number">رقم المحفظة</label><input id="wallet-number" name="wallet_number" inputmode="tel"></div>
+                        <div class="form-field"><label for="wallet-holder">صاحب المحفظة</label><input id="wallet-holder" name="account_holder"></div>
+                        <div class="form-field"><label for="wallet-branch">فرع النظام</label><select id="wallet-branch" name="branch_id"><option value="">بدون فرع محدد</option>{% for branch in branches %}<option value="{{ branch.id }}">{{ branch.name }} ({{ branch.code }})</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="wallet-opening">الرصيد الافتتاحي</label><input id="wallet-opening" name="opening_balance" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="wallet-opening-date">تاريخ الرصيد الافتتاحي</label><input id="wallet-opening-date" name="opening_balance_date" type="date" value="{{ today }}"></div>
+                        <label class="form-field treasury-active-field"><input type="checkbox" name="is_active" checked> محفظة نشطة ومتاحة للاستخدام</label>
+                    </div>
+                </section>
+                <div class="form-actions"><button class="primary-button" type="submit">حفظ المحفظة</button></div>
+            </form>
+            {% endif %}
+            <section class="panel treasury-list-panel">
+                <div class="accounting-section-heading"><h2>المحافظ المسجلة</h2>{{ help_tip('تظهر المحافظ المسجلة، وعند استخدامها في دفعة يختارها المستخدم كحساب دخول أو خروج الأموال.') }}</div>
+                <div class="table-wrap"><table>
+                    <thead><tr><th>الرمز</th><th>اسم المحفظة</th><th>مقدم الخدمة</th><th>رقم المحفظة</th><th>صاحب المحفظة</th><th>فرع النظام</th><th>حسابها المحاسبي</th><th>الرصيد الافتتاحي</th><th>الحالة</th></tr></thead>
+                    <tbody>{% for wallet in wallets %}
+                    <tr><td><span class="tag code-tag">{{ wallet.code }}</span></td><td>{{ wallet.name }}</td><td>{{ wallet.provider or '-' }}</td><td>{% if wallet.wallet_number %}•••• {{ wallet.wallet_number[-4:] }}{% else %}-{% endif %}</td><td>{{ wallet.account_holder or '-' }}</td><td>{{ wallet.branch.name if wallet.branch else '-' }}</td><td>{{ wallet.account.code ~ ' - ' ~ wallet.account.name if wallet.account else '-' }}</td><td>{{ wallet.opening_balance|number }}{% if wallet.opening_balance_date %}<br>{{ wallet.opening_balance_date.strftime('%Y-%m-%d') }}{% endif %}</td><td><span class="status {{ 'active' if wallet.is_active else 'inactive' }}">{{ 'نشطة' if wallet.is_active else 'معطلة' }}</span></td></tr>
+                    {% else %}
+                    <tr><td colspan="9"><div class="empty-state">لا توجد محافظ إلكترونية</div></td></tr>
+                    {% endfor %}</tbody>
+                </table></div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if current_user and 'treasury.manage' in current_user.permissions %}
+<script>
+    const walletFormToggle = document.getElementById("toggle-wallet-form");
+    const walletForm = document.getElementById("wallet-form");
+    walletFormToggle.addEventListener("click", () => {
+        const isOpening = walletForm.hidden;
+        walletForm.hidden = !isOpening;
+        walletFormToggle.setAttribute("aria-expanded", String(isOpening));
+        walletFormToggle.textContent = isOpening ? "إخفاء النموذج" : "إضافة محفظة";
+        if (isOpening) document.getElementById("wallet-code").focus();
+    });
+</script>
+{% endif %}
+{% endblock %}

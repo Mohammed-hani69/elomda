@@ -52,6 +52,21 @@
                             <label for="paid-amount">المدفوع</label>
                             <input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0">
                         </div>
+                        <div class="form-field payment-destination-field" hidden>
+                            <label for="invoice-destination">استلام الدفعة في</label>
+                            <select id="invoice-destination" name="destination">
+                                <option value="">اختر الحساب المالي</option>
+                                {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            </select>
+                        </div>
+                        <div class="form-field payment-destination-field" hidden>
+                            <label for="invoice-payment-method">طريقة الدفع</label>
+                            <select id="invoice-payment-method" name="payment_method">
+                                <option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option>
+                            </select>
+                        </div>
                     </div>
                 </section>
                 <section class="form-section">
@@ -111,6 +126,20 @@
         </main>
     </div>
 </div>
+<script>
+    const paidAmountInput = document.getElementById("paid-amount");
+    const paymentDestinationFields = document.querySelectorAll(".payment-destination-field");
+    const invoiceDestinationSelect = document.getElementById("invoice-destination");
+    const invoicePaymentMethodSelect = document.getElementById("invoice-payment-method");
+    const updatePaymentFields = () => {
+        const hasPayment = Number(paidAmountInput.value) > 0;
+        paymentDestinationFields.forEach((field) => { field.hidden = !hasPayment; });
+        invoiceDestinationSelect.required = hasPayment;
+        invoicePaymentMethodSelect.required = hasPayment;
+    };
+    paidAmountInput.addEventListener("input", updatePaymentFields);
+    updatePaymentFields();
+</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/modules/sales/sales.js') }}" defer></script>

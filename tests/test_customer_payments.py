@@ -113,7 +113,11 @@ class CustomerPaymentTests(unittest.TestCase):
 
         response = self.client.post(
             f"/customers/{self.customer_id}/payments/new",
-            data={"amount": "50000", "destination": f"cashbox:{self.cashbox_id}"},
+            data={
+                "amount": "50000",
+                "destination": f"cashbox:{self.cashbox_id}",
+                "payment_method": "instapay",
+            },
         )
 
         self.assertEqual(response.status_code, 302)
@@ -123,6 +127,7 @@ class CustomerPaymentTests(unittest.TestCase):
         self.assertEqual(payment.balance_after, Decimal("100000.0000"))
         self.assertEqual(payment.treasury_voucher.status, "approved")
         self.assertEqual(payment.treasury_voucher.cashbox_id, self.cashbox_id)
+        self.assertEqual(payment.treasury_voucher.payment_method, "instapay")
         self.assertEqual(oldest.paid_amount, Decimal("50000.0000"))
         self.assertEqual(newest.paid_amount, Decimal("0.0000"))
         self.assertEqual(payment.allocations[0].sales_invoice_id, oldest.id)

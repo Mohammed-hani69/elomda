@@ -1,0 +1,7 @@
+<nav class="treasury-nav" aria-label="إدارة الحسابات المالية">
+    <a class="{{ 'active' if request.endpoint == 'treasury.cashboxes' else '' }}" href="{{ url_for('treasury.cashboxes') }}">الخزائن</a>
+    <a class="{{ 'active' if request.endpoint == 'treasury.banks' else '' }}" href="{{ url_for('treasury.banks') }}">البنوك</a>
+    <a class="{{ 'active' if request.endpoint == 'treasury.wallets' else '' }}" href="{{ url_for('treasury.wallets') }}">المحافظ</a>
+    <a class="{{ 'active' if request.endpoint == 'treasury.vouchers' else '' }}" href="{{ url_for('treasury.vouchers') }}">سندات القبض والصرف</a>
+    <a class="{{ 'active' if request.endpoint == 'treasury.transfers' else '' }}" href="{{ url_for('treasury.transfers') }}">التحويلات</a>
+</nav>

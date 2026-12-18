@@ -1000,3 +1000,218 @@ WHERE customer_payments.customer_id = ? ORDER BY customer_payments.payment_date 
  LIMIT ? OFFSET ?]
 [parameters: (5, 10, 0)]
 (Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-18 15:49:13,038 ERROR app: Exception on /treasury/vouchers [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: cashboxes.opening_balance_date
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\treasury\routes.py", line 181, in vouchers
+    cashboxes = Cashbox.query.filter_by(is_active=True).all()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: cashboxes.opening_balance_date
+[SQL: SELECT cashboxes.id AS cashboxes_id, cashboxes.code AS cashboxes_code, cashboxes.name AS cashboxes_name, cashboxes.opening_balance AS cashboxes_opening_balance, cashboxes.opening_balance_date AS cashboxes_opening_balance_date, cashboxes.branch_id AS cashboxes_branch_id, cashboxes.custodian_id AS cashboxes_custodian_id, cashboxes.account_id AS cashboxes_account_id, cashboxes.is_active AS cashboxes_is_active, cashboxes.created_at AS cashboxes_created_at 
+FROM cashboxes 
+WHERE cashboxes.is_active = 1]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-18 16:25:54,657 ERROR app: Exception on /treasury/vouchers [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: treasury_vouchers.wallet_account_id
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\treasury\routes.py", line 206, in vouchers
+    vouchers = TreasuryVoucher.query.order_by(TreasuryVoucher.created_at.desc()).limit(300).all()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: treasury_vouchers.wallet_account_id
+[SQL: SELECT treasury_vouchers.id AS treasury_vouchers_id, treasury_vouchers.reference AS treasury_vouchers_reference, treasury_vouchers.voucher_type AS treasury_vouchers_voucher_type, treasury_vouchers.party_type AS treasury_vouchers_party_type, treasury_vouchers.party_id AS treasury_vouchers_party_id, treasury_vouchers.invoice_type AS treasury_vouchers_invoice_type, treasury_vouchers.invoice_id AS treasury_vouchers_invoice_id, treasury_vouchers.cashbox_id AS treasury_vouchers_cashbox_id, treasury_vouchers.bank_account_id AS treasury_vouchers_bank_account_id, treasury_vouchers.wallet_account_id AS treasury_vouchers_wallet_account_id, treasury_vouchers.counter_account_id AS treasury_vouchers_counter_account_id, treasury_vouchers.payment_method AS treasury_vouchers_payment_method, treasury_vouchers.amount AS treasury_vouchers_amount, treasury_vouchers.status AS treasury_vouchers_status, treasury_vouchers.description AS treasury_vouchers_description, treasury_vouchers.created_by_id AS treasury_vouchers_created_by_id, treasury_vouchers.approved_at AS treasury_vouchers_approved_at, treasury_vouchers.created_at AS treasury_vouchers_created_at 
+FROM treasury_vouchers ORDER BY treasury_vouchers.created_at DESC
+ LIMIT ? OFFSET ?]
+[parameters: (300, 0)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-18 16:25:56,029 ERROR app: Exception on /treasury/vouchers [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: treasury_vouchers.wallet_account_id
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\treasury\routes.py", line 206, in vouchers
+    vouchers = TreasuryVoucher.query.order_by(TreasuryVoucher.created_at.desc()).limit(300).all()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: treasury_vouchers.wallet_account_id
+[SQL: SELECT treasury_vouchers.id AS treasury_vouchers_id, treasury_vouchers.reference AS treasury_vouchers_reference, treasury_vouchers.voucher_type AS treasury_vouchers_voucher_type, treasury_vouchers.party_type AS treasury_vouchers_party_type, treasury_vouchers.party_id AS treasury_vouchers_party_id, treasury_vouchers.invoice_type AS treasury_vouchers_invoice_type, treasury_vouchers.invoice_id AS treasury_vouchers_invoice_id, treasury_vouchers.cashbox_id AS treasury_vouchers_cashbox_id, treasury_vouchers.bank_account_id AS treasury_vouchers_bank_account_id, treasury_vouchers.wallet_account_id AS treasury_vouchers_wallet_account_id, treasury_vouchers.counter_account_id AS treasury_vouchers_counter_account_id, treasury_vouchers.payment_method AS treasury_vouchers_payment_method, treasury_vouchers.amount AS treasury_vouchers_amount, treasury_vouchers.status AS treasury_vouchers_status, treasury_vouchers.description AS treasury_vouchers_description, treasury_vouchers.created_by_id AS treasury_vouchers_created_by_id, treasury_vouchers.approved_at AS treasury_vouchers_approved_at, treasury_vouchers.created_at AS treasury_vouchers_created_at 
+FROM treasury_vouchers ORDER BY treasury_vouchers.created_at DESC
+ LIMIT ? OFFSET ?]
+[parameters: (300, 0)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)

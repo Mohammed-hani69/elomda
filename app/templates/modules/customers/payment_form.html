@@ -45,12 +45,25 @@
                         </div>
                         <div class="form-field">
                             <label for="destination">استلام المبلغ في</label>
-                            <select id="destination" name="destination" required {% if not cashboxes and not banks %}disabled{% endif %}>
-                                <option value="">اختر الخزينة أو البنك</option>
+                            <select id="destination" name="destination" required {% if not cashboxes and not banks and not wallets %}disabled{% endif %}>
+                                <option value="">اختر الحساب الذي سيستقبل المبلغ</option>
                                 {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}" {% if form_destination == 'cashbox:' ~ cashbox.id %}selected{% endif %}>{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
                                 {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}" {% if form_destination == 'bank:' ~ bank.id %}selected{% endif %}>{{ bank.name }}{% if bank.bank_name %} - {{ bank.bank_name }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}" {% if form_destination == 'wallet:' ~ wallet.id %}selected{% endif %}>{{ wallet.name }}{% if wallet.provider %} - {{ wallet.provider }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
                             </select>
-                            {% if not cashboxes and not banks %}<small>أضف خزينة أو حسابًا بنكيًا نشطًا قبل تسجيل التحصيل.</small>{% endif %}
+                            {% if not cashboxes and not banks and not wallets %}<small>أضف خزينة أو حسابًا بنكيًا أو محفظة نشطة قبل تسجيل التحصيل.</small>{% endif %}
+                        </div>
+                        <div class="form-field">
+                            <label for="payment-method">طريقة الدفع</label>
+                            <select id="payment-method" name="payment_method" required>
+                                <option value="cash" {% if form_payment_method == 'cash' %}selected{% endif %}>نقدي</option>
+                                <option value="bank_transfer" {% if form_payment_method == 'bank_transfer' %}selected{% endif %}>تحويل بنكي</option>
+                                <option value="instapay" {% if form_payment_method == 'instapay' %}selected{% endif %}>إنستاباي</option>
+                                <option value="wallet" {% if form_payment_method == 'wallet' %}selected{% endif %}>محفظة إلكترونية</option>
+                                <option value="check" {% if form_payment_method == 'check' %}selected{% endif %}>شيك</option>
+                                <option value="other" {% if form_payment_method == 'other' %}selected{% endif %}>أخرى</option>
+                            </select>
+                            <small>طريقة الدفع تصف الوسيلة؛ أما الحساب المختار أعلاه فيحدد أين يُسجّل المبلغ فعليًا.</small>
                         </div>
                         <div class="form-field">
                             <label for="notes">ملاحظات</label>
@@ -86,10 +99,10 @@
 
                 <div class="payment-audit-note">
                     <strong>مراجعة الحسابات</strong>
-                    <span>لن يُقبل مبلغ أكبر من رصيد العميل أو إجمالي المتبقي على فواتيره. عند الحفظ يُسجّل قيد متوازن ويرتبط سند القبض بالخزينة أو البنك المختار.</span>
+                    <span>لن يُقبل مبلغ أكبر من رصيد العميل أو إجمالي المتبقي على فواتيره. عند الحفظ يُسجّل قيد متوازن وسند القبض على الحساب المحدد ويرتبط بالفواتير تلقائيًا.</span>
                 </div>
                 <div class="form-actions">
-                    <button class="primary-button" type="submit" {% if payment_limit <= 0 or (not cashboxes and not banks) %}disabled{% endif %}>حفظ الدفعة وإصدار سند قبض</button>
+                    <button class="primary-button" type="submit" {% if payment_limit <= 0 or (not cashboxes and not banks and not wallets) %}disabled{% endif %}>حفظ الدفعة وإصدار سند قبض</button>
                     <a class="secondary-button" href="{{ url_for('customers.detail', customer_id=customer.id) }}">إلغاء</a>
                 </div>
             </form>

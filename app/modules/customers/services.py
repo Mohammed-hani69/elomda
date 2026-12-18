@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.modules.customers.models import Customer, CustomerCategory, CustomerTransaction
 from app.modules.sales.models import CustomerPayment, CustomerPaymentAllocation, SalesInvoice
-from app.modules.treasury.models import BankAccount, Cashbox, TreasuryVoucher
+from app.modules.treasury.models import TreasuryVoucher
 from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
@@ -186,7 +186,7 @@ class CustomerService:
 
 class CustomerPaymentService:
     @staticmethod
-    def register_payment(customer, amount_value, destination, notes, created_by_id):
+    def register_payment(customer, amount_value, destination, payment_method, notes, created_by_id):
         try:
             amount = Decimal(str(amount_value or ""))
         except (InvalidOperation, ValueError, TypeError):
@@ -209,28 +209,13 @@ class CustomerPaymentService:
         if amount > balance_before:
             raise ValueError(f"مبلغ الدفعة يتجاوز الرصيد المستحق ({balance_before})")
 
-        try:
-            destination_type, destination_id_text = destination.split(":", 1)
-            destination_id = int(destination_id_text)
-        except (AttributeError, ValueError):
-            raise ValueError("اختر خزينة أو حسابًا بنكيًا صالحًا")
-
-        if destination_type == "cashbox":
-            cashbox = Cashbox.query.filter_by(id=destination_id, is_active=True).first()
-            if cashbox is None:
-                raise ValueError("الخزينة المختارة غير موجودة أو غير نشطة")
-            cashbox_id, bank_account_id = cashbox.id, None
-            payment_method = "cash"
-        elif destination_type == "bank":
-            bank = BankAccount.query.filter_by(id=destination_id, is_active=True).first()
-            if bank is None:
-                raise ValueError("الحساب البنكي المختار غير موجود أو غير نشط")
-            cashbox_id, bank_account_id = None, bank.id
-            payment_method = "bank"
-        else:
-            raise ValueError("اختر خزينة أو حسابًا بنكيًا صالحًا")
-
-        treasury_account_id = TreasuryService._treasury_account_id(cashbox_id, bank_account_id)
+        destination_fields = TreasuryService.destination_fields(destination)
+        payment_method = TreasuryService.validate_payment_method(payment_method or "cash")
+        treasury_account_id = TreasuryService._treasury_account_id(
+            destination_fields["cashbox_id"],
+            destination_fields["bank_account_id"],
+            destination_fields["wallet_account_id"],
+        )
         party_account_id = TreasuryService._party_account_id("customer")
         if treasury_account_id is None or party_account_id is None:
             raise TreasuryError("تأكد من ربط الخزينة أو البنك وحساب العملاء بدليل الحسابات")
@@ -301,8 +286,8 @@ class CustomerPaymentService:
             voucher_type="receipt",
             party_type="customer",
             party_id=customer.id,
-            cashbox_id=cashbox_id,
-            bank_account_id=bank_account_id,
+            **destination_fields,
+            payment_method=payment_method,
             amount=amount,
             status="draft",
             description=f"تحصيل من العميل {customer.name}",

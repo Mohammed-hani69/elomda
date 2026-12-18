@@ -151,6 +151,38 @@ class SalesService:
         if invoice.paid_amount == invoice.total_amount:
             invoice.status = "paid"
 
+        if invoice.paid_amount > 0:
+            if invoice.treasury_voucher_id is None:
+                if invoice.payment_method is None or not any((
+                    invoice.cashbox_id,
+                    invoice.bank_account_id,
+                    invoice.wallet_account_id,
+                )):
+                    raise SalesError("حدد حساب استلام الدفعة وطريقتها قبل اعتماد الفاتورة")
+                from app.modules.treasury.models import TreasuryVoucher
+                from app.modules.treasury.services import TreasuryService
+
+                voucher = TreasuryVoucher(
+                    reference=f"SALE-{invoice.reference}",
+                    voucher_type="receipt",
+                    party_type="customer",
+                    party_id=invoice.customer_id,
+                    invoice_type="sales_invoice_initial_payment",
+                    invoice_id=invoice.id,
+                    cashbox_id=invoice.cashbox_id,
+                    bank_account_id=invoice.bank_account_id,
+                    wallet_account_id=invoice.wallet_account_id,
+                    payment_method=invoice.payment_method,
+                    amount=invoice.paid_amount,
+                    status="draft",
+                    description=f"تحصيل دفعة فاتورة بيع {invoice.reference}",
+                    created_by_id=approved_by_id,
+                )
+                db.session.add(voucher)
+                db.session.flush()
+                TreasuryService.approve_voucher(voucher, approved_by_id, commit=False)
+                invoice.treasury_voucher_id = voucher.id
+
         db.session.commit()
         return invoice
 

@@ -1,1 +1,53 @@
-{% extends "base.html" %}{% block title %}دفعات الموردين - ELOMDA ERP{% endblock %}{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">{% endblock %}{% block body %}<div class="app-shell">{% include "components/sidebar.html" %}<div class="app-content">{% include "components/topbar.html" %}<main class="dashboard-main"><div class="page-heading"><div><p class="page-eyebrow">المشتريات والذمم</p><h1>دفعات الموردين</h1></div></div>{% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}<form class="panel form-panel purchase-form" method="post"><div class="form-grid"><div class="form-field"><label>رقم سند الدفع</label><input name="reference" required></div><div class="form-field"><label>المورد</label><select name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div><div class="form-field"><label>فاتورة اختيارية</label><select name="purchase_invoice_id"><option value="">دفعة عامة للمورد</option>{% for invoice in invoices %}<option value="{{ invoice.id }}">{{ invoice.reference }} - {{ invoice.supplier.name }}</option>{% endfor %}</select></div><div class="form-field"><label>المبلغ</label><input name="amount" type="number" step="0.0001" min="0.0001" required></div><div class="form-field"><label>طريقة الدفع</label><select name="payment_method"><option value="cash">نقدي</option><option value="bank">تحويل بنكي</option><option value="check">شيك</option></select></div><div class="form-field"><label>ملاحظات</label><input name="notes"></div></div><div class="form-actions"><button class="primary-button" type="submit">اعتماد الدفعة</button></div></form><section class="panel recent-panel"><div class="table-wrap"><table><thead><tr><th>المرجع</th><th>المورد</th><th>الفاتورة</th><th>المبلغ</th><th>الطريقة</th><th>التاريخ</th></tr></thead><tbody>{% for payment in payments %}<tr><td>{{ payment.reference }}</td><td>{{ payment.supplier.name }}</td><td>{{ payment.purchase_invoice.reference if payment.purchase_invoice else '-' }}</td><td>{{ payment.amount|number }}</td><td>{{ payment.payment_method }}</td><td>{{ payment.payment_date.strftime('%Y-%m-%d') }}</td></tr>{% else %}<tr><td colspan="6"><div class="empty-state">لا توجد دفعات</div></td></tr>{% endfor %}</tbody></table></div></section></main></div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}دفعات الموردين - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/purchases.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main">
+            <div class="page-heading"><div><p class="page-eyebrow">المشتريات والذمم</p><h1>دفعات الموردين</h1></div></div>
+            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+            <form class="panel form-panel purchase-form" method="post">
+                <div class="form-grid">
+                    <div class="form-field"><label for="supplier-payment-reference">رقم سند الدفع</label><input id="supplier-payment-reference" name="reference" required></div>
+                    <div class="form-field"><label for="supplier-payment-party">المورد</label><select id="supplier-payment-party" name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
+                    <div class="form-field"><label for="supplier-payment-invoice">فاتورة المورد</label><select id="supplier-payment-invoice" name="purchase_invoice_id"><option value="">دفعة عامة للمورد</option>{% for invoice in invoices %}<option value="{{ invoice.id }}" data-supplier-id="{{ invoice.supplier_id }}">{{ invoice.reference }} - {{ invoice.supplier.name }} (المتبقي {{ (invoice.total_amount - invoice.paid_amount)|number }})</option>{% endfor %}</select></div>
+                    <div class="form-field"><label for="supplier-payment-amount">المبلغ</label><input id="supplier-payment-amount" name="amount" type="number" step="0.0001" min="0.0001" required></div>
+                    <div class="form-field"><label for="supplier-payment-destination">الدفع من الحساب</label><select id="supplier-payment-destination" name="destination" required>
+                        <option value="">اختر الحساب الذي سيُخصم منه المبلغ</option>
+                        {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                        {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}{% if bank.bank_name %} - {{ bank.bank_name }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                        {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}{% if wallet.provider %} - {{ wallet.provider }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                    </select></div>
+                    <div class="form-field"><label for="supplier-payment-method">طريقة الدفع</label><select id="supplier-payment-method" name="payment_method" required><option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option></select></div>
+                    <div class="form-field"><label for="supplier-payment-notes">ملاحظات</label><input id="supplier-payment-notes" name="notes"></div>
+                </div>
+                <p class="form-help">يُخصم المبلغ من الحساب المحدد، ويُسجل قيد محاسبي ويرتبط بفاتورة المورد المختارة تلقائيًا. إنستاباي طريقة تحويل؛ اختر البنك أو المحفظة التي استقبلت/أرسلت الأموال كحساب الحركة.</p>
+                <div class="form-actions"><button class="primary-button" type="submit" {% if not cashboxes and not banks and not wallets %}disabled{% endif %}>اعتماد الدفعة</button></div>
+            </form>
+            <section class="panel recent-panel"><div class="table-wrap"><table>
+                <thead><tr><th>المرجع</th><th>المورد</th><th>الفاتورة</th><th>المبلغ</th><th>الحساب</th><th>طريقة الدفع</th><th>التاريخ</th></tr></thead>
+                <tbody>{% for payment in payments %}<tr>
+                    <td>{{ payment.reference }}</td><td>{{ payment.supplier.name }}</td><td>{{ payment.purchase_invoice.reference if payment.purchase_invoice else 'دفعة عامة' }}</td><td>{{ payment.amount|number }}</td>
+                    <td>{{ payment.cashbox.name if payment.cashbox else (payment.bank_account.name if payment.bank_account else (payment.wallet_account.name if payment.wallet_account else '-')) }}</td>
+                    <td>{% if payment.payment_method == 'cash' %}نقدي{% elif payment.payment_method == 'bank_transfer' %}تحويل بنكي{% elif payment.payment_method == 'instapay' %}إنستاباي{% elif payment.payment_method == 'wallet' %}محفظة إلكترونية{% elif payment.payment_method == 'check' %}شيك{% else %}أخرى{% endif %}</td><td>{{ payment.payment_date.strftime('%Y-%m-%d') }}</td>
+                </tr>{% else %}<tr><td colspan="7"><div class="empty-state">لا توجد دفعات</div></td></tr>{% endfor %}</tbody>
+            </table></div></section>
+        </main>
+    </div>
+</div>
+<script>
+    const supplierSelect = document.getElementById("supplier-payment-party");
+    const supplierInvoiceSelect = document.getElementById("supplier-payment-invoice");
+    supplierInvoiceSelect.addEventListener("change", () => {
+        const selected = supplierInvoiceSelect.selectedOptions[0];
+        if (selected.dataset.supplierId) supplierSelect.value = selected.dataset.supplierId;
+    });
+</script>
+{% endblock %}
