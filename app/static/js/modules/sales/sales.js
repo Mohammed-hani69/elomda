@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
+    const productSearchUrl = lines.dataset.productSearchUrl;
+    const productBarcodeUrl = lines.dataset.productBarcodeUrl;
     let cameraStream = null;
     let barcodeDetector = null;
     let scanGeneration = 0;
@@ -107,14 +109,22 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const searchProducts = async (query) => {
-        const url = new URL("/sales/invoices/products-search", window.location.origin);
+        const url = new URL(productSearchUrl, window.location.origin);
         url.searchParams.set("q", query);
         const response = await fetch(url, { headers: { Accept: "application/json" } });
-        const result = await response.json();
+        const result = await readJsonResponse(response, "تعذر البحث عن المنتجات");
         if (!response.ok) {
             throw new Error(result.error || "تعذر البحث عن المنتجات");
         }
         return result.products;
+    };
+
+    const readJsonResponse = async (response, fallbackMessage) => {
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+            throw new Error(`${fallbackMessage}. حدّث الصفحة وحاول مرة أخرى.`);
+        }
+        return response.json();
     };
 
     const renderProductResults = (row, products) => {
@@ -243,10 +253,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const row = targetRow || createLine();
         showFeedback(row, "جارٍ البحث عن المنتج...");
         try {
-            const url = new URL("/sales/invoices/product-by-barcode", window.location.origin);
+            const url = new URL(productBarcodeUrl, window.location.origin);
             url.searchParams.set("barcode", barcode);
             const response = await fetch(url, { headers: { Accept: "application/json" } });
-            const result = await response.json();
+            const result = await readJsonResponse(response, "تعذر البحث عن الباركود");
             if (response.status === 404) {
                 const products = await searchProducts(barcode);
                 const exact = products.find((product) =>

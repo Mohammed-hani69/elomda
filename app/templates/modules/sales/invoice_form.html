@@ -67,7 +67,9 @@
                         </div>
                         <p class="camera-help">وجّه الكاميرا إلى الباركود وانتظر قراءته؛ سيُبحث عن المنتج تلقائيًا دون التقاط صورة.</p>
                     </dialog>
-                    <div class="sales-lines" id="sales-lines"></div>
+                    <div class="sales-lines" id="sales-lines"
+                         data-product-search-url="{{ url_for('sales.invoice_products_search') }}"
+                         data-product-barcode-url="{{ url_for('sales.invoice_product_by_barcode') }}"></div>
                     <template id="sales-line-template">
                         <div class="sales-line">
                             <div class="product-search">
