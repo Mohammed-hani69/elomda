@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
 
@@ -32,33 +33,23 @@ class CustomerService:
 
     @staticmethod
     def create_customer(data, created_by_id):
-        code = data.get("code", "").strip()
         name = " ".join(data.get("name", "").split())
         customer_type = data.get("customer_type", "individual")
-        if not code or not name:
-            raise ValueError("رمز العميل واسم العميل مطلوبان")
-
-        category = CustomerService.ensure_category(data.get("category_name", ""))
-        if data.get("category_id"):
-            category = db.session.get(CustomerCategory, int(data.get("category_id") or 0))
+        if not name:
+            raise ValueError("اسم العميل مطلوب")
 
         customer = Customer(
-            code=code,
+            code=f"TMP-{uuid4().hex}",
             name=name,
             customer_type=customer_type,
             company_name=data.get("company_name", "").strip() or None,
             contact_person=data.get("contact_person", "").strip() or None,
             phone=data.get("phone", "").strip() or None,
-            mobile=data.get("mobile", "").strip() or None,
-            email=data.get("email", "").strip() or None,
             address=data.get("address", "").strip() or None,
-            tax_number=data.get("tax_number", "").strip() or None,
-            price_group=data.get("price_group", "").strip() or None,
             credit_limit=CustomerService.decimal(data.get("credit_limit"), "حد الائتمان"),
             payment_terms=data.get("payment_terms", "").strip() or None,
             payment_days=int(data.get("payment_days") or 0),
-            opening_balance=CustomerService.decimal(data.get("opening_balance"), "الرصيد الافتتاحي", allow_negative=True),
-            category=category,
+            opening_balance=Decimal("0"),
         )
 
         if customer.payment_days < 0:
@@ -67,9 +58,16 @@ class CustomerService:
         db.session.add(customer)
         try:
             db.session.flush()
+            sequence = customer.id
+            while True:
+                code = f"CUS-{sequence:05d}"
+                if not Customer.query.filter_by(code=code).first():
+                    customer.code = code
+                    break
+                sequence += 1
         except IntegrityError:
             db.session.rollback()
-            raise ValueError("رمز العميل أو الرقم الضريبي مستخدم بالفعل")
+            raise ValueError("تعذر إنشاء رمز فريد للعميل، حاول مرة أخرى")
 
         CustomerService.record_opening_balance(customer, created_by_id)
 
