@@ -4,42 +4,103 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/settings/settings.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/settings/branches.css') }}">
 {% endblock %}
 {% block body %}
 <div class="app-shell">
     {% include "components/sidebar.html" %}
     <div class="app-content">
         {% include "components/topbar.html" %}
-        <main class="dashboard-main settings-main">
-            <div class="page-heading">
-                <div><p class="page-eyebrow">الإدارات والفروع</p><h1>إدارة الفروع</h1></div>
-                <a class="secondary-button" href="{{ url_for('warehouses.index') }}">إدارة المخازن</a>
+        <main class="dashboard-main settings-main branch-settings-main">
+            <div class="page-heading branch-page-heading">
+                <div>
+                    <p class="page-eyebrow">الإدارات والفروع</p>
+                    <h1>إدارة الفروع</h1>
+                    <p class="branch-page-description">أضف فروع منشأتك ونظّم المخازن التابعة لكل فرع.</p>
+                </div>
+                <a class="secondary-button" href="{{ url_for('warehouses.index') }}">الانتقال إلى المخازن</a>
             </div>
-            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div class="notice {{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+
+            <section class="branch-stats" aria-label="ملخص الفروع">
+                <article class="panel branch-stat-card">
+                    <span class="branch-stat-icon" aria-hidden="true">⌂</span>
+                    <div><span class="branch-stat-label">إجمالي الفروع</span><strong>{{ branches|length }}</strong></div>
+                </article>
+                <article class="panel branch-stat-card">
+                    <span class="branch-stat-icon is-active" aria-hidden="true">✓</span>
+                    <div><span class="branch-stat-label">الفروع النشطة</span><strong>{{ branches|selectattr('is_active')|list|length }}</strong></div>
+                </article>
+                <article class="panel branch-stat-card">
+                    <span class="branch-stat-icon is-inactive" aria-hidden="true">–</span>
+                    <div><span class="branch-stat-label">الفروع غير النشطة</span><strong>{{ branches|rejectattr('is_active')|list|length }}</strong></div>
+                </article>
+            </section>
 
             <div class="branch-management-grid">
                 <form class="panel form-panel branch-form" method="post" action="{{ url_for('settings.save_branch') }}">
-                    <div class="settings-section-heading"><h2>إضافة فرع</h2><p>سجّل بيانات الفرع لربطه بإدارات المخزون.</p></div>
-                    <div class="form-grid">
-                        <div class="form-field"><label>الرمز</label><input name="code" required></div>
-                        <div class="form-field"><label>اسم الفرع</label><input name="name" required></div>
-                        <div class="form-field"><label>العنوان</label><input name="address"></div>
-                        <div class="form-field"><label>الهاتف</label><input name="phone"></div>
-                        <div class="form-field branch-active-field"><label for="branch-active">حالة الفرع</label><label class="active-check"><input id="branch-active" name="is_active" type="checkbox" checked> نشط</label></div>
+                    <div class="branch-form-heading">
+                        <span class="branch-form-icon" aria-hidden="true">＋</span>
+                        <div class="settings-section-heading"><h2>إضافة فرع جديد</h2><p>أدخل بيانات الفرع، ثم أنشئ مخزنًا تابعًا له.</p></div>
                     </div>
-                    <div class="form-actions"><button class="primary-button" type="submit">إضافة الفرع</button></div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="branch-code">رمز الفرع <span class="required-mark">*</span></label>
+                            <input id="branch-code" name="code" placeholder="مثال: CAI-01" dir="ltr" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="branch-name">اسم الفرع <span class="required-mark">*</span></label>
+                            <input id="branch-name" name="name" placeholder="مثال: فرع القاهرة" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="branch-address">العنوان</label>
+                            <input id="branch-address" name="address" placeholder="المدينة، الشارع، المنطقة">
+                        </div>
+                        <div class="form-field">
+                            <label for="branch-phone">رقم الهاتف</label>
+                            <input id="branch-phone" name="phone" type="tel" placeholder="أدخل رقم التواصل" dir="ltr">
+                        </div>
+                    </div>
+                    <label class="branch-active-toggle" for="branch-active">
+                        <input id="branch-active" name="is_active" type="checkbox" checked>
+                        <span><strong>تفعيل الفرع</strong><small>سيكون متاحًا لاختيار مخازن جديدة.</small></span>
+                    </label>
+                    <div class="branch-form-actions"><button class="primary-button" type="submit">حفظ الفرع</button></div>
                 </form>
 
                 <section class="panel branch-list-panel">
-                    <div class="panel-heading"><div><h2>الفروع المسجلة</h2><p>{{ branches|length }} فرع</p></div></div>
+                    <div class="panel-heading branch-list-heading">
+                        <div><h2>الفروع المسجلة</h2><p>عرض بيانات وحالة كل فرع في النظام</p></div>
+                        <span class="branch-count">{{ branches|length }} فرع</span>
+                    </div>
                     <div class="table-wrap">
                         <table>
-                            <thead><tr><th>الرمز</th><th>اسم الفرع</th><th>الهاتف</th><th>الحالة</th></tr></thead>
+                            <thead><tr><th>الفرع</th><th>الرمز</th><th>معلومات التواصل</th><th>الحالة</th></tr></thead>
                             <tbody>
                                 {% for branch in branches %}
-                                <tr><td>{{ branch.code }}</td><td>{{ branch.name }}</td><td>{{ branch.phone or '—' }}</td><td><span class="status {% if branch.is_active %}active{% else %}inactive{% endif %}">{{ 'نشط' if branch.is_active else 'غير نشط' }}</span></td></tr>
+                                <tr>
+                                    <td>
+                                        <div class="branch-name-cell">
+                                            <span class="branch-row-icon" aria-hidden="true">⌂</span>
+                                            <div><strong>{{ branch.name }}</strong><small>{{ branch.address or 'لا يوجد عنوان مسجل' }}</small></div>
+                                        </div>
+                                    </td>
+                                    <td><span class="branch-code">{{ branch.code }}</span></td>
+                                    <td>{{ branch.phone or '—' }}</td>
+                                    <td><span class="status {% if branch.is_active %}active{% else %}inactive{% endif %}">{{ 'نشط' if branch.is_active else 'غير نشط' }}</span></td>
+                                </tr>
                                 {% else %}
-                                <tr><td colspan="4"><div class="empty-state">مفيش فروع مضافة لسه</div></td></tr>
+                                <tr>
+                                    <td colspan="4">
+                                        <div class="branch-empty-state">
+                                            <span class="branch-empty-icon" aria-hidden="true">⌂</span>
+                                            <strong>لا توجد فروع مسجلة حتى الآن</strong>
+                                            <p>أضف أول فرع من النموذج للبدء في إنشاء المخازن.</p>
+                                        </div>
+                                    </td>
+                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>

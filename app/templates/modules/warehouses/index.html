@@ -111,7 +111,14 @@
                     <div class="form-actions"><button class="primary-button" type="submit">حفظ المخزن</button></div>
                 </form>
                 {% else %}
-                <div class="empty-state">أضف فرعًا نشطًا أولًا حتى تتمكن من إنشاء مخزن.</div>
+                <div class="empty-state">
+                    أضف فرعًا نشطًا أولًا حتى تتمكن من إنشاء مخزن.
+                    {% if current_user and 'permissions.manage' in current_user.permissions %}
+                    <a class="secondary-button" href="{{ url_for('settings.save_branch') }}">إدارة الفروع</a>
+                    {% else %}
+                    <p>تواصل مع مسؤول النظام لإضافة فرع.</p>
+                    {% endif %}
+                </div>
                 {% endif %}
             </details>
             {% endif %}

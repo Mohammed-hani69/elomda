@@ -13,7 +13,10 @@
         <main class="dashboard-main settings-main">
             <div class="page-heading">
                 <div><p class="page-eyebrow">النظام والإدارة</p><h1>إعدادات النظام</h1></div>
-                <a class="secondary-button" href="{{ url_for('settings.audit') }}">سجل العمليات</a>
+                <div class="form-actions">
+                    <a class="secondary-button" href="{{ url_for('settings.save_branch') }}">إدارة الفروع</a>
+                    <a class="secondary-button" href="{{ url_for('settings.audit') }}">سجل العمليات</a>
+                </div>
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
 
