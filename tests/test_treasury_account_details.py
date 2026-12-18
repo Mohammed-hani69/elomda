@@ -1,10 +1,18 @@
 import unittest
+from decimal import Decimal
 
 from app import create_app
 from app.extensions import db
 from app.modules.accounting.models import Account
 from app.modules.branches.models import Branch
-from app.modules.treasury.models import BankAccount, Cashbox, TreasuryTransfer
+from app.modules.treasury.models import (
+    BankAccount,
+    Cashbox,
+    TreasuryTransfer,
+    TreasuryVoucher,
+    WalletAccount,
+)
+from app.modules.treasury.services import TreasuryService
 from app.modules.users.models import Permission, Role, User
 
 
@@ -41,6 +49,7 @@ class TreasuryAccountDetailsTests(unittest.TestCase):
         db.session.add_all([user, branch, account])
         db.session.commit()
 
+        self.user_id = user.id
         self.branch_id = branch.id
         self.account_id = account.id
         self.client = self.app.test_client()
@@ -124,6 +133,99 @@ class TreasuryAccountDetailsTests(unittest.TestCase):
         transfer = TreasuryTransfer.query.one()
         self.assertRegex(transfer.reference, r"^TRF-[A-F0-9]{12}$")
         self.assertNotEqual(transfer.reference, "MANUAL-REFERENCE")
+
+    def test_available_balances_include_vouchers_and_transfers(self):
+        cashbox = Cashbox(
+            code="BAL-CASH",
+            name="Balance cashbox",
+            opening_balance="100",
+            account_id=self.account_id,
+            is_active=True,
+        )
+        bank = BankAccount(
+            code="BAL-BANK",
+            name="Balance bank",
+            opening_balance="200",
+            account_id=self.account_id,
+            is_active=True,
+        )
+        wallet = WalletAccount(
+            code="BAL-WALLET",
+            name="Balance wallet",
+            opening_balance="300",
+            account_id=self.account_id,
+            is_active=True,
+        )
+        db.session.add_all([cashbox, bank, wallet])
+        db.session.flush()
+        db.session.add_all([
+            TreasuryVoucher(
+                reference="BAL-RECEIPT-CASH",
+                voucher_type="receipt",
+                cashbox_id=cashbox.id,
+                amount="50",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryVoucher(
+                reference="BAL-PAYMENT-CASH",
+                voucher_type="payment",
+                cashbox_id=cashbox.id,
+                amount="10",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryVoucher(
+                reference="BAL-RECEIPT-BANK",
+                voucher_type="receipt",
+                bank_account_id=bank.id,
+                amount="20",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryVoucher(
+                reference="BAL-PAYMENT-WALLET",
+                voucher_type="payment",
+                wallet_account_id=wallet.id,
+                amount="5",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryTransfer(
+                reference="BAL-TRANSFER-1",
+                from_type="cashbox",
+                from_id=cashbox.id,
+                to_type="bank",
+                to_id=bank.id,
+                amount="25",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+            TreasuryTransfer(
+                reference="BAL-TRANSFER-2",
+                from_type="wallet",
+                from_id=wallet.id,
+                to_type="cashbox",
+                to_id=cashbox.id,
+                amount="8",
+                status="approved",
+                created_by_id=self.user_id,
+            ),
+        ])
+        db.session.commit()
+
+        self.assertEqual(
+            TreasuryService.destination_balances("cashbox", [cashbox])[cashbox.id],
+            Decimal("123"),
+        )
+        self.assertEqual(
+            TreasuryService.destination_balances("bank", [bank])[bank.id],
+            Decimal("245"),
+        )
+        self.assertEqual(
+            TreasuryService.destination_balances("wallet", [wallet])[wallet.id],
+            Decimal("287"),
+        )
 
     def test_create_bank_account_with_automatic_code_and_minimal_details(self):
         response = self.client.post(

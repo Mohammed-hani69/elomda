@@ -47,6 +47,7 @@ def cashboxes():
     return render_template(
         "modules/treasury/cashboxes.html",
         cashboxes=cashboxes,
+        balances=TreasuryService.destination_balances("cashbox", cashboxes),
         branches=branches,
         today=date.today().isoformat(),
     )
@@ -114,6 +115,7 @@ def banks():
     return render_template(
         "modules/treasury/banks.html",
         banks=banks,
+        balances=TreasuryService.destination_balances("bank", banks),
         today=date.today().isoformat(),
     )
 
@@ -152,6 +154,7 @@ def wallets():
     return render_template(
         "modules/treasury/wallets.html",
         wallets=wallets,
+        balances=TreasuryService.destination_balances("wallet", wallets),
         today=date.today().isoformat(),
     )
 

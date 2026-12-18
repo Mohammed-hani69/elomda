@@ -46,13 +46,14 @@
                         <th>الاسم {{ help_tip('الاسم الداخلي للحساب البنكي.') }}</th>
                         <th>البنك {{ help_tip('المؤسسة التي يتبع لها الحساب.') }}</th>
                         <th>الرصيد الافتتاحي</th>
+                        <th>الرصيد الحالي</th>
                         <th>تاريخ الرصيد</th>
                         <th>الحالة</th>
                     </tr></thead>
                     <tbody>{% for bank in banks %}
-                    <tr><td><span class="tag code-tag">{{ bank.code }}</span></td><td>{{ bank.name }}</td><td>{{ bank.bank_name or '-' }}</td><td>{{ bank.opening_balance|number }}</td><td>{{ bank.opening_balance_date.strftime('%Y-%m-%d') if bank.opening_balance_date else '-' }}</td><td><span class="status {{ 'active' if bank.is_active else 'inactive' }}">{{ 'نشط' if bank.is_active else 'معطل' }}</span></td></tr>
+                    <tr><td><span class="tag code-tag">{{ bank.code }}</span></td><td>{{ bank.name }}</td><td>{{ bank.bank_name or '-' }}</td><td>{{ bank.opening_balance|number }}</td><td><strong>{{ balances.get(bank.id, bank.opening_balance)|number }}</strong></td><td>{{ bank.opening_balance_date.strftime('%Y-%m-%d') if bank.opening_balance_date else '-' }}</td><td><span class="status {{ 'active' if bank.is_active else 'inactive' }}">{{ 'نشط' if bank.is_active else 'معطل' }}</span></td></tr>
                     {% else %}
-                    <tr><td colspan="6"><div class="empty-state">لا توجد حسابات بنكية</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state">لا توجد حسابات بنكية</div></td></tr>
                     {% endfor %}</tbody>
                 </table></div>
             </section>

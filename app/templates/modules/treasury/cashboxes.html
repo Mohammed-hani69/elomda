@@ -46,13 +46,14 @@
                         <th>الاسم {{ help_tip('اسم الخزينة المستخدمة في النظام.') }}</th>
                         <th>الفرع</th>
                         <th>الرصيد الافتتاحي</th>
+                        <th>الرصيد الحالي</th>
                         <th>تاريخ الرصيد</th>
                         <th>الحالة {{ help_tip('توضح ما إذا كانت الخزينة نشطة.') }}</th>
                     </tr></thead>
                     <tbody>{% for cashbox in cashboxes %}
-                    <tr><td><span class="tag code-tag">{{ cashbox.code }}</span></td><td>{{ cashbox.name }}</td><td>{{ cashbox.branch.name if cashbox.branch else '-' }}</td><td>{{ cashbox.opening_balance|number }}</td><td>{{ cashbox.opening_balance_date.strftime('%Y-%m-%d') if cashbox.opening_balance_date else '-' }}</td><td><span class="status {{ 'active' if cashbox.is_active else 'inactive' }}">{{ 'نشطة' if cashbox.is_active else 'معطلة' }}</span></td></tr>
+                    <tr><td><span class="tag code-tag">{{ cashbox.code }}</span></td><td>{{ cashbox.name }}</td><td>{{ cashbox.branch.name if cashbox.branch else '-' }}</td><td>{{ cashbox.opening_balance|number }}</td><td><strong>{{ balances.get(cashbox.id, cashbox.opening_balance)|number }}</strong></td><td>{{ cashbox.opening_balance_date.strftime('%Y-%m-%d') if cashbox.opening_balance_date else '-' }}</td><td><span class="status {{ 'active' if cashbox.is_active else 'inactive' }}">{{ 'نشطة' if cashbox.is_active else 'معطلة' }}</span></td></tr>
                     {% else %}
-                    <tr><td colspan="6"><div class="empty-state">لا توجد خزائن</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state">لا توجد خزائن</div></td></tr>
                     {% endfor %}</tbody>
                 </table></div>
             </section>

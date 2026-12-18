@@ -1,5 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
+from sqlalchemy import func
+
 from app.extensions import db
 from app.modules.accounting.services import AccountingError, AccountingService
 from app.modules.treasury.models import BankAccount, Cashbox, TreasuryTransfer, TreasuryVoucher, WalletAccount
@@ -169,6 +171,73 @@ class TreasuryService:
             "bank_account_id": record.id if destination_type == "bank" else None,
             "wallet_account_id": record.id if destination_type == "wallet" else None,
         }
+
+    @staticmethod
+    def destination_balances(destination_type, accounts):
+        destination_fields = {
+            "cashbox": "cashbox_id",
+            "bank": "bank_account_id",
+            "wallet": "wallet_account_id",
+        }
+        voucher_field = destination_fields.get(destination_type)
+        if voucher_field is None:
+            raise TreasuryError("نوع الحساب المالي غير صحيح")
+
+        balances = {
+            account.id: Decimal(str(account.opening_balance or 0))
+            for account in accounts
+        }
+        if not balances:
+            return balances
+
+        voucher_destination = getattr(TreasuryVoucher, voucher_field)
+        voucher_totals = (
+            db.session.query(
+                voucher_destination,
+                TreasuryVoucher.voucher_type,
+                func.sum(TreasuryVoucher.amount),
+            )
+            .filter(
+                voucher_destination.in_(balances),
+                TreasuryVoucher.status == "approved",
+            )
+            .group_by(voucher_destination, TreasuryVoucher.voucher_type)
+            .all()
+        )
+        for account_id, voucher_type, amount in voucher_totals:
+            amount = Decimal(str(amount or 0))
+            if voucher_type == "receipt":
+                balances[account_id] += amount
+            elif voucher_type == "payment":
+                balances[account_id] -= amount
+
+        incoming_transfers = (
+            db.session.query(TreasuryTransfer.to_id, func.sum(TreasuryTransfer.amount))
+            .filter(
+                TreasuryTransfer.to_type == destination_type,
+                TreasuryTransfer.to_id.in_(balances),
+                TreasuryTransfer.status == "approved",
+            )
+            .group_by(TreasuryTransfer.to_id)
+            .all()
+        )
+        for account_id, amount in incoming_transfers:
+            balances[account_id] += Decimal(str(amount or 0))
+
+        outgoing_transfers = (
+            db.session.query(TreasuryTransfer.from_id, func.sum(TreasuryTransfer.amount))
+            .filter(
+                TreasuryTransfer.from_type == destination_type,
+                TreasuryTransfer.from_id.in_(balances),
+                TreasuryTransfer.status == "approved",
+            )
+            .group_by(TreasuryTransfer.from_id)
+            .all()
+        )
+        for account_id, amount in outgoing_transfers:
+            balances[account_id] -= Decimal(str(amount or 0))
+
+        return balances
 
     @staticmethod
     def validate_payment_method(value):
