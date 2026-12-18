@@ -208,11 +208,40 @@ class TreasuryService:
     @staticmethod
     def _party_account_id(party_type):
         from app.modules.accounting.models import Account
+
         if party_type == "customer":
-            return Account.query.filter_by(code="1201").first().id if Account.query.filter_by(code="1201").first() else None
-        if party_type == "supplier":
-            return Account.query.filter_by(code="2101").first().id if Account.query.filter_by(code="2101").first() else None
-        return None
+            code = "1201"
+            name = "العملاء - الذمم المدينة"
+            account_type = "asset"
+            normal_balance = "debit"
+        elif party_type == "supplier":
+            code = "2101"
+            name = "الموردون - الذمم الدائنة"
+            account_type = "liability"
+            normal_balance = "credit"
+        else:
+            return None
+
+        account = Account.query.filter_by(code=code).first()
+        if account is None:
+            account = Account(
+                code=code,
+                name=name,
+                account_type=account_type,
+                normal_balance=normal_balance,
+                is_active=True,
+            )
+            db.session.add(account)
+            db.session.flush()
+        elif (
+            not account.is_active
+            or account.account_type != account_type
+            or account.normal_balance != normal_balance
+        ):
+            raise TreasuryError(
+                f"الحساب {code} موجود لكنه غير نشط أو نوعه/رصيده الطبيعي غير صحيح في دليل الحسابات"
+            )
+        return account.id
 
     @staticmethod
     def _destination_account_id(destination_type, destination_id):

@@ -181,6 +181,30 @@ class CustomerPaymentTests(unittest.TestCase):
         self.assertEqual(CustomerPayment.query.count(), 0)
         self.assertEqual(invoice.paid_amount, Decimal("40"))
 
+    def test_customer_receivables_account_is_created_when_missing(self):
+        Account.query.filter_by(code="1201").delete()
+        db.session.commit()
+        self.add_invoice("INV-NO-RECEIVABLES", "100")
+
+        response = self.client.post(
+            f"/customers/{self.customer_id}/payments/new",
+            data={
+                "amount": "25",
+                "destination": f"cashbox:{self.cashbox_id}",
+                "payment_method": "cash",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        receivables = Account.query.filter_by(code="1201").one()
+        self.assertEqual(receivables.account_type, "asset")
+        self.assertEqual(receivables.normal_balance, "debit")
+        entry = JournalEntry.query.filter_by(
+            source_type="treasury_voucher",
+            source_id=CustomerPayment.query.one().treasury_voucher_id,
+        ).one()
+        self.assertIn(receivables.id, {line.account_id for line in entry.lines})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -127,18 +127,16 @@ def wallets():
             abort(403)
         try:
             wallet = WalletAccount(
-                code=request.form.get("code", "").strip(),
+                code=f"WAL-{uuid4().hex[:12].upper()}",
                 name=request.form.get("name", "").strip(),
                 provider=request.form.get("provider", "").strip() or None,
                 wallet_number=request.form.get("wallet_number", "").strip() or None,
-                account_holder=request.form.get("account_holder", "").strip() or None,
                 opening_balance=TreasureAmount(request.form.get("opening_balance", "0")),
                 opening_balance_date=TreasureDate(request.form.get("opening_balance_date")),
-                branch_id=active_record_id(Branch, request.form.get("branch_id"), "الفرع"),
                 is_active=request.form.get("is_active") == "on",
             )
-            if not wallet.code or not wallet.name:
-                raise TreasuryError("رمز المحفظة واسمها مطلوبان")
+            if not wallet.name:
+                raise TreasuryError("اسم المحفظة مطلوب")
             db.session.add(wallet)
             db.session.flush()
             wallet.account_id = TreasuryService._destination_account_id("wallet", wallet.id)
@@ -151,11 +149,9 @@ def wallets():
             flash(str(error), "error")
 
     wallets = WalletAccount.query.order_by(WalletAccount.name.asc()).all()
-    branches = Branch.query.filter_by(is_active=True).order_by(Branch.name.asc()).all()
     return render_template(
         "modules/treasury/wallets.html",
         wallets=wallets,
-        branches=branches,
         today=date.today().isoformat(),
     )
 

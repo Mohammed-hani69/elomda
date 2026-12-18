@@ -165,15 +165,15 @@ class TreasuryAccountDetailsTests(unittest.TestCase):
         self.assertNotIn(b"RemovedHolderXYZ", response.data)
         self.assertNotIn("فرع النظام".encode(), response.data)
 
-    def test_create_wallet_generates_and_links_its_account_automatically(self):
+    def test_create_wallet_generates_code_and_links_account_without_holder_or_branch(self):
         response = self.client.post(
             "/treasury/wallets",
             data={
-                "code": "WALLET1",
+                "code": "MANUAL-WALLET",
                 "name": "Branch wallet",
                 "provider": "Vodafone Cash",
                 "wallet_number": "01012345678",
-                "account_holder": "ELOMDA",
+                "account_holder": "RemovedWalletHolder",
                 "branch_id": str(self.branch_id),
                 "opening_balance": "25",
                 "opening_balance_date": "2026-12-03",
@@ -183,12 +183,19 @@ class TreasuryAccountDetailsTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         from app.modules.treasury.models import WalletAccount
-        wallet = WalletAccount.query.filter_by(code="WALLET1").one()
-        wallet_account = Account.query.filter_by(code="WALLET-WALLET1").one()
+        wallet = WalletAccount.query.one()
+        self.assertRegex(wallet.code, r"^WAL-[A-F0-9]{12}$")
+        self.assertNotEqual(wallet.code, "MANUAL-WALLET")
+        self.assertIsNone(wallet.account_holder)
+        self.assertIsNone(wallet.branch_id)
+        wallet_account = Account.query.filter_by(code=f"WALLET-{wallet.code}").one()
         self.assertEqual(wallet.account_id, wallet_account.id)
         self.assertEqual(wallet.provider, "Vodafone Cash")
+        self.assertIn(wallet.code.encode(), response.data)
         self.assertIn(b"5678", response.data)
         self.assertNotIn(b"01012345678", response.data)
+        self.assertNotIn(b"RemovedWalletHolder", response.data)
+        self.assertNotIn("فرع النظام".encode(), response.data)
 
 
 if __name__ == "__main__":
