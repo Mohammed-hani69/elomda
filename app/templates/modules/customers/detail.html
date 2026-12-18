@@ -83,11 +83,7 @@
                     <div class="customer-info-item"><span>الشركة أو الفندق</span><strong>{{ customer.company_name or '-' }}</strong></div>
                     <div class="customer-info-item"><span>مسؤول الحساب</span><strong>{{ customer.contact_person or '-' }}</strong></div>
                     <div class="customer-info-item"><span>الهاتف</span><strong>{{ customer.phone or '-' }}</strong></div>
-                    <div class="customer-info-item"><span>الجوال</span><strong>{{ customer.mobile or '-' }}</strong></div>
-                    <div class="customer-info-item"><span>البريد الإلكتروني</span><strong>{{ customer.email or '-' }}</strong></div>
-                    <div class="customer-info-item"><span>الرقم الضريبي</span><strong>{{ customer.tax_number or '-' }}</strong></div>
                     <div class="customer-info-item"><span>العنوان</span><strong>{{ customer.address or '-' }}</strong></div>
-                    <div class="customer-info-item"><span>مجموعة الأسعار</span><strong>{{ customer.price_group or '-' }}</strong></div>
                     <div class="customer-info-item"><span>حد الائتمان</span><strong>{{ customer.credit_limit|number }}</strong></div>
                     <div class="customer-info-item"><span>فترة السداد</span><strong>{{ customer.payment_days }} يوم</strong></div>
                     <div class="customer-info-item"><span>الرصيد الافتتاحي</span><strong>{{ customer.opening_balance|number }}</strong></div>
@@ -118,6 +114,8 @@
                                 <td>
                                     {% if transaction.source_type == 'customer_payment' and transaction.source_id and current_user and 'sales.collect' in current_user.permissions %}
                                     <a class="table-action" href="{{ url_for('customers.payment_receipt', customer_id=customer.id, payment_id=transaction.source_id) }}">طباعة سند القبض</a>
+                                    {% elif transaction.source_type == 'sales_invoice' and transaction.source_id and current_user and 'sales.view' in current_user.permissions %}
+                                    <a class="table-action" target="_blank" href="{{ url_for('sales.print_invoice', invoice_id=transaction.source_id) }}">طباعة الفاتورة</a>
                                     {% else %}—{% endif %}
                                 </td>
                             </tr>
