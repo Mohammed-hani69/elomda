@@ -36,18 +36,19 @@
                                 <input type="hidden" name="product_ids" class="purchase-product-id">
                                 <input type="hidden" name="unit_ids" class="purchase-unit-id">
                                 <input type="hidden" name="unit_codes" class="purchase-unit-code">
+                                <span class="purchase-line-label">الصنف</span>
                                 <input name="product_names" class="purchase-product-name" type="search" autocomplete="off" placeholder="اكتب اسم المنتج" aria-label="اسم المنتج" role="combobox" aria-autocomplete="list" aria-expanded="false" required>
                                 <div class="purchase-product-results" role="listbox" hidden></div>
                                 <span class="purchase-product-feedback" role="status" aria-live="polite"></span>
                             </div>
-                            <select class="purchase-unit-select" aria-label="وحدة الشراء" required>
-                                <option value="">الوحدة</option>
+                            <div class="purchase-line-field"><label>الوحدة<select class="purchase-unit-select" aria-label="وحدة الشراء" required>
+                                <option value="">اختر الوحدة</option>
                                 <option value="PCS">قطعة</option>
                                 <option value="CTN">كرتونة</option>
-                            </select>
-                            <input name="carton_piece_counts" class="carton-piece-count" type="number" step="1" min="1" placeholder="عدد القطع بالكرتونة" aria-label="عدد القطع في الكرتونة" hidden>
-                            <input name="quantities" type="number" step="0.000001" min="0.000001" placeholder="الكمية" aria-label="الكمية" required>
-                            <input name="unit_costs" type="number" step="0.0001" min="0" placeholder="تكلفة الوحدة" aria-label="تكلفة الوحدة" required>
+                            </select></label></div>
+                            <div class="purchase-line-field carton-piece-field" hidden><label>عدد القطع بالكرتونة<input name="carton_piece_counts" class="carton-piece-count" type="number" step="1" min="1" placeholder="أدخل العدد" aria-label="عدد القطع في الكرتونة"></label></div>
+                            <div class="purchase-line-field"><label>الكمية<input name="quantities" type="number" step="0.000001" min="0.000001" placeholder="أدخل الكمية" aria-label="الكمية" required></label></div>
+                            <div class="purchase-line-field"><label>تكلفة الوحدة<input name="unit_costs" type="number" step="0.0001" min="0" placeholder="أدخل التكلفة" aria-label="تكلفة الوحدة" required></label></div>
                             <div class="purchase-line-field"><label>سعر البيع للقطعة<input name="sale_prices" type="number" step="0.0001" min="0" value="0" aria-label="سعر البيع للقطعة"></label></div>
                             <div class="purchase-line-field"><label>الحد الأدنى للمخزون بالقطعة<input name="minimum_stocks" type="number" step="0.000001" min="0" value="0" aria-label="الحد الأدنى للمخزون بالقطعة"></label></div>
                             <button class="remove-line-button remove-purchase-line" type="button" aria-label="حذف الصنف" title="حذف الصنف">

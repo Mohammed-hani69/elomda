@@ -23,9 +23,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const code = option?.value || "";
         row.querySelector(".purchase-unit-code").value = code;
         row.querySelector(".purchase-unit-id").value = option?.dataset.unitId || "";
-        const cartonCount = row.querySelector(".carton-piece-count");
+        const cartonField = row.querySelector(".carton-piece-field");
+        const cartonCount = cartonField.querySelector(".carton-piece-count");
         const needsCount = code === "CTN" && !option?.dataset.unitId;
-        cartonCount.hidden = !needsCount;
+        cartonField.hidden = !needsCount;
         cartonCount.required = needsCount;
         if (!needsCount) {
             cartonCount.value = "";
@@ -116,7 +117,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const createLine = () => {
         const row = template.content.firstElementChild.cloneNode(true);
         const input = row.querySelector(".purchase-product-name");
-        const barcodeInput = row.querySelector(".purchase-product-barcode");
         const results = row.querySelector(".purchase-product-results");
         const unitSelect = row.querySelector(".purchase-unit-select");
         row.searchGeneration = 0;
@@ -152,12 +152,6 @@ document.addEventListener("DOMContentLoaded", () => {
             if (event.key === "Enter" && !results.hidden) {
                 event.preventDefault();
                 results.querySelector(".purchase-product-option")?.click();
-            }
-        });
-        barcodeInput.addEventListener("keydown", (event) => {
-            if (event.key === "Enter") {
-                event.preventDefault();
-                setFeedback(row, "سيتم ربط الباركود بالمنتج عند حفظ الفاتورة.");
             }
         });
         input.addEventListener("blur", () => {
