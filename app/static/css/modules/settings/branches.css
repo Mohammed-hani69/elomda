@@ -28,6 +28,7 @@
 .branch-form .form-field label { font-size: 12px; }
 .branch-form .form-field input { height: 43px; }
 .required-mark { color: var(--danger); }
+.branch-code-help { margin: -8px 0 0; color: var(--text-secondary); font-size: 11px; }
 .branch-active-toggle { display: flex; align-items: center; gap: 11px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .branch-active-toggle > input { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
 .branch-active-toggle span { display: grid; gap: 3px; }

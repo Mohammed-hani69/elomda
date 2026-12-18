@@ -2,9 +2,12 @@ import os
 import shutil
 import zipfile
 from datetime import datetime
-from werkzeug.utils import secure_filename
+from uuid import uuid4
 
 from flask import Blueprint, flash, redirect, render_template, request, send_file, url_for
+from sqlalchemy.exc import IntegrityError
+from werkzeug.utils import secure_filename
+
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
@@ -68,16 +71,33 @@ def save_branch():
 
     branch_id = request.form.get("branch_id", type=int)
     branch = db.session.get(Branch, branch_id) if branch_id else Branch()
-    branch.code = request.form.get("code", "").strip()
+    is_new_branch = branch_id is None
     branch.name = request.form.get("name", "").strip()
     branch.address = request.form.get("address", "").strip() or None
     branch.phone = request.form.get("phone", "").strip() or None
     branch.is_active = request.form.get("is_active") == "on"
-    if not branch.code or not branch.name:
-        flash("رمز الفرع واسمه مطلوبان", "error")
+    if not branch.name:
+        flash("اسم الفرع مطلوب", "error")
         return redirect(url_for("settings.save_branch"))
+
+    if is_new_branch:
+        branch.code = f"TMP-{uuid4().hex}"
     db.session.add(branch)
-    db.session.commit()
+    try:
+        if is_new_branch:
+            db.session.flush()
+            sequence = branch.id
+            while True:
+                code = f"BR-{sequence:05d}"
+                if not Branch.query.filter_by(code=code).first():
+                    branch.code = code
+                    break
+                sequence += 1
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("تعذر إنشاء رمز فريد للفرع، حاول مرة أخرى", "error")
+        return redirect(url_for("settings.save_branch"))
     SettingsService.log("save", "branch", branch.id, details=branch.name, user_id=get_current_user().id)
     db.session.commit()
     flash("تم حفظ الفرع", "success")
