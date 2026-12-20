@@ -12,6 +12,64 @@ class AccountingError(ValueError):
 
 
 class AccountingService:
+    DEFAULT_ACCOUNTS = (
+        ("1000", "الأصول", "asset", "debit", None),
+        ("1010", "الخزائن والنقدية", "asset", "debit", "1000"),
+        ("1101", "البنوك والحسابات البنكية", "asset", "debit", "1000"),
+        ("1201", "العملاء - الذمم المدينة", "asset", "debit", "1000"),
+        ("1301", "المخزون", "asset", "debit", "1000"),
+        ("2000", "الخصوم", "liability", "credit", None),
+        ("2101", "الموردون - الذمم الدائنة", "liability", "credit", "2000"),
+        ("2102", "المصروفات المستحقة", "liability", "credit", "2000"),
+        ("3000", "حقوق الملكية", "equity", "credit", None),
+        ("3001", "رأس المال", "equity", "credit", "3000"),
+        ("4000", "الإيرادات", "income", "credit", None),
+        ("4001", "إيرادات المبيعات", "income", "credit", "4000"),
+        ("4002", "مردودات ومسموحات المبيعات", "income", "debit", "4000"),
+        ("5000", "المصروفات", "expense", "debit", None),
+        ("5001", "تكلفة البضاعة المباعة", "expense", "debit", "5000"),
+        ("5100", "المصروفات التشغيلية", "expense", "debit", "5000"),
+    )
+
+    @staticmethod
+    def ensure_default_accounts():
+        created = []
+        for code, name, account_type, normal_balance, parent_code in AccountingService.DEFAULT_ACCOUNTS:
+            account = Account.query.filter_by(code=code).first()
+            if account is None:
+                parent = Account.query.filter_by(code=parent_code).first() if parent_code else None
+                account = Account(
+                    code=code,
+                    name=name,
+                    account_type=account_type,
+                    normal_balance=normal_balance,
+                    parent_id=parent.id if parent else None,
+                    is_active=True,
+                )
+                db.session.add(account)
+                db.session.flush()
+                created.append(code)
+            elif not account.is_active:
+                account.is_active = True
+
+        from app.modules.treasury.models import Cashbox, BankAccount, WalletAccount
+        from app.modules.treasury.services import TreasuryService
+
+        for cashbox in Cashbox.query.filter_by(is_active=True).all():
+            if cashbox.account_id is None:
+                cashbox.account_id = TreasuryService._destination_account_id("cashbox", cashbox.id)
+
+        for bank in BankAccount.query.filter_by(is_active=True).all():
+            if bank.account_id is None:
+                bank.account_id = TreasuryService._destination_account_id("bank", bank.id)
+
+        for wallet in WalletAccount.query.filter_by(is_active=True).all():
+            if wallet.account_id is None:
+                wallet.account_id = TreasuryService._destination_account_id("wallet", wallet.id)
+
+        db.session.commit()
+        return created
+
     @staticmethod
     def decimal(value, field_name):
         try:

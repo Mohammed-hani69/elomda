@@ -6,8 +6,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const cameraVideo = document.querySelector("#barcode-camera-video");
     const cameraStatus = document.querySelector("#camera-status");
     const closeCameraButton = document.querySelector("#close-barcode-camera");
+    const paymentTypeSelect = document.querySelector("#payment-type");
+    const paidAmountInput = document.querySelector("#paid-amount");
+    const paymentAmountField = document.querySelector(".payment-amount-field");
+    const paymentDestinationFields = document.querySelectorAll(".payment-destination-field");
+    const invoiceDestinationSelect = document.querySelector("#invoice-destination");
+    const invoicePaymentMethodSelect = document.querySelector("#invoice-payment-method");
+    const invoiceDiscountInput = document.querySelector("#discount-amount");
+    const invoiceTaxInput = document.querySelector("#tax-amount");
+    const invoiceTotalDisplay = document.querySelector("#sales-invoice-total");
+    const productCountDisplay = document.querySelector("#sales-product-count");
+    const costTotalDisplay = document.querySelector("#sales-cost-total");
+    const grossProfitDisplay = document.querySelector("#sales-gross-profit");
+    const profitMarginDisplay = document.querySelector("#sales-profit-margin");
 
-    if (!lines || !lineTemplate || !addLineButton || !cameraDialog || !cameraVideo || !cameraStatus || !closeCameraButton) {
+    if (!lines || !lineTemplate || !addLineButton || !cameraDialog || !cameraVideo || !cameraStatus || !closeCameraButton ||
+        !paymentTypeSelect || !paidAmountInput || !paymentAmountField || !invoiceDestinationSelect ||
+        !invoicePaymentMethodSelect || !invoiceDiscountInput || !invoiceTaxInput || !invoiceTotalDisplay ||
+        !productCountDisplay) {
         return;
     }
 
@@ -20,6 +36,62 @@ document.addEventListener("DOMContentLoaded", () => {
     let scanTargetRow = null;
     let lastSearchInput = null;
     let cameraRequestPending = false;
+
+    const numberValue = (row, selector) => Number(row.querySelector(selector).value) || 0;
+
+    const updateInvoiceSummary = () => {
+        const selectedProducts = [...lines.children].filter((row) =>
+            row.querySelector(".sales-product").value
+        ).length;
+        const itemsTotal = [...lines.children].reduce((total, row) => {
+            const quantity = numberValue(row, '[name="quantities"]');
+            const unitPrice = numberValue(row, '[name="unit_prices"]');
+            const discount = numberValue(row, '[name="discounts"]');
+            const tax = numberValue(row, '[name="taxes"]');
+            return total + quantity * unitPrice - discount + tax;
+        }, 0);
+        const invoiceTotal = itemsTotal - (Number(invoiceDiscountInput.value) || 0) +
+            (Number(invoiceTaxInput.value) || 0);
+        const displayedTotal = Math.round(invoiceTotal);
+        const costTotal = [...lines.children].reduce((total, row) => {
+            if (!row.querySelector(".sales-product").value) {
+                return total;
+            }
+            const selectedUnit = row.querySelector(".sales-unit").selectedOptions[0];
+            const unitCost = Number(selectedUnit?.dataset.unitCost) || 0;
+            return total + numberValue(row, '[name="quantities"]') * unitCost;
+        }, 0);
+        const grossProfit = displayedTotal - costTotal;
+        invoiceTotalDisplay.textContent = new Intl.NumberFormat("ar-EG", {
+            maximumFractionDigits: 0,
+        }).format(displayedTotal);
+        if (costTotalDisplay && grossProfitDisplay && profitMarginDisplay) {
+            const formatAmount = (value) => new Intl.NumberFormat("ar-EG", {
+                maximumFractionDigits: 0,
+            }).format(value);
+            costTotalDisplay.textContent = formatAmount(costTotal);
+            grossProfitDisplay.textContent = formatAmount(grossProfit);
+            profitMarginDisplay.textContent =
+                `${formatAmount(displayedTotal ? Math.round(grossProfit / displayedTotal * 100) : 0)}%`;
+        }
+        productCountDisplay.textContent =
+            `عدد المنتجات المختارة: ${selectedProducts} — لا يوجد حد ثابت لعدد الأصناف.`;
+
+        const paymentType = paymentTypeSelect.value;
+        const isCredit = paymentType === "credit";
+        paymentAmountField.hidden = isCredit;
+        paidAmountInput.readOnly = paymentType === "cash";
+        if (isCredit) {
+            paidAmountInput.value = "0";
+        } else if (paymentType === "cash") {
+            paidAmountInput.value = String(Math.max(0, displayedTotal));
+        }
+
+        const requiresPaymentDetails = paymentType === "cash" || paymentType === "partial";
+        paymentDestinationFields.forEach((field) => { field.hidden = !requiresPaymentDetails; });
+        invoiceDestinationSelect.required = requiresPaymentDetails;
+        invoicePaymentMethodSelect.required = requiresPaymentDetails;
+    };
 
     const showFeedback = (row, message, status = "") => {
         const feedback = row?.querySelector(".barcode-feedback");
@@ -42,6 +114,7 @@ document.addEventListener("DOMContentLoaded", () => {
             unitSelect.disabled = true;
             row.querySelector('[name="unit_prices"]').value = "";
             const query = searchInput.value.trim();
+            updateInvoiceSummary();
             const generation = (row.searchGeneration || 0) + 1;
             row.searchGeneration = generation;
             if (query.length < 2) {
@@ -73,7 +146,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 await processBarcode(query, row);
             }
         });
-        unitSelect.addEventListener("change", () => setUnitPrice(row));
+        unitSelect.addEventListener("change", () => {
+            setUnitPrice(row);
+            updateInvoiceSummary();
+        });
+        row.querySelectorAll('[name="quantities"], [name="unit_prices"], [name="discounts"], [name="taxes"]')
+            .forEach((input) => input.addEventListener("input", updateInvoiceSummary));
         row.querySelector(".camera-open-button").addEventListener("click", () => {
             scanTargetRow = row;
             lastSearchInput = searchInput;
@@ -93,6 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 row.querySelector('[name="discounts"]').value = "0";
                 row.querySelector('[name="taxes"]').value = "0";
             }
+            updateInvoiceSummary();
         });
         searchInput.addEventListener("focus", () => {
             lastSearchInput = searchInput;
@@ -106,6 +185,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         lines.append(row);
         return row;
+    };
+
+    const focusNextProductRow = (row) => {
+        const nextRow = [...lines.children].find((candidate) =>
+            candidate !== row && !candidate.querySelector(".sales-product").value
+        ) || createLine();
+        nextRow.querySelector(".sales-product-search").focus();
+    };
+
+    const completeProductSelection = (row) => {
+        updateInvoiceSummary();
+        focusNextProductRow(row);
     };
 
     const searchProducts = async (query) => {
@@ -148,6 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     applyProductToRow(row, product);
                     results.hidden = true;
                     searchInput.setAttribute("aria-expanded", "false");
+                    completeProductSelection(row);
                 });
                 results.append(option);
             }
@@ -167,6 +259,9 @@ document.addEventListener("DOMContentLoaded", () => {
         for (const unit of units) {
             const option = new Option(unit.unit_name, unit.unit_id);
             option.dataset.unitPrice = unit.sale_price;
+            if (unit.unit_cost !== undefined) {
+                option.dataset.unitCost = unit.unit_cost;
+            }
             unitSelect.add(option);
         }
         unitSelect.disabled = units.length === 0;
@@ -191,11 +286,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const selectedOption = unitSelect.selectedOptions[0];
         const priceInput = row.querySelector('[name="unit_prices"]');
         if (scannedPrice !== undefined) {
-            const price = String(scannedPrice);
-            const trimmedPrice = price.includes(".") ? price.replace(/0+$/, "").replace(/\.$/, "") : price;
-            priceInput.value = trimmedPrice || "0";
+            priceInput.value = String(Math.round(Number(scannedPrice) || 0));
         } else if (selectedOption && selectedOption.dataset.unitPrice) {
-            priceInput.value = selectedOption.dataset.unitPrice;
+            priceInput.value = String(Math.round(Number(selectedOption.dataset.unitPrice) || 0));
         }
     };
 
@@ -221,11 +314,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     unit_id: product.unit_id,
                     unit_name: product.unit_name,
                     sale_price: product.sale_price,
+                    unit_cost: product.unit_cost,
                 }],
             });
             row.querySelector('[name="quantities"]').value = "1";
         }
-        row.querySelector(".sales-product-search").focus();
         return row;
     };
 
@@ -265,7 +358,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
                 if (exact) {
                     applyProductToRow(row, exact);
+                    row.querySelector(".product-search-results").hidden = true;
+                    row.querySelector(".sales-product-search").setAttribute("aria-expanded", "false");
                     showFeedback(row, `تم اختيار ${exact.product_name}`, "success");
+                    completeProductSelection(row);
                 } else {
                     renderProductResults(row, products);
                     showFeedback(row, products.length ? "اختر المنتج من نتائج البحث." : "لم يتم العثور على منتج مطابق.", products.length ? "" : "error");
@@ -278,6 +374,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const addedRow = addScannedProduct(result, targetRow);
             showFeedback(addedRow, `تمت إضافة ${result.product_name}`, "success");
             addedRow.querySelector(".sales-product-search").value = result.product_name;
+            completeProductSelection(addedRow);
             scanTargetRow = null;
         } catch (error) {
             showFeedback(row, error.message, "error");
@@ -520,8 +617,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    addLineButton.addEventListener("click", () => createLine());
-    createLine();
+    addLineButton.addEventListener("click", () => {
+        createLine().querySelector(".sales-product-search").focus();
+    });
+    paymentTypeSelect.addEventListener("change", updateInvoiceSummary);
+    paidAmountInput.addEventListener("input", updateInvoiceSummary);
+    invoiceDiscountInput.addEventListener("input", updateInvoiceSummary);
+    invoiceTaxInput.addEventListener("input", updateInvoiceSummary);
+    createLine().querySelector(".sales-product-search").focus();
+    updateInvoiceSummary();
     closeCameraButton.addEventListener("click", closeCamera);
     cameraDialog.addEventListener("close", stopCameraStream);
 });

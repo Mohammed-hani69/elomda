@@ -51,9 +51,9 @@
                         <td>{{ loop.index }}</td>
                         <td class="item-name">{{ item.product.name }}</td>
                         <td>{{ item.unit.name }}</td>
-                        <td>{{ item.quantity|number }}</td>
-                        <td>{{ item.unit_price|number }}</td>
-                        <td class="item-total">{{ item.line_total|number }}</td>
+                        <td>{{ item.quantity|integer_number }}</td>
+                        <td>{{ item.unit_price|integer_number }}</td>
+                        <td class="item-total">{{ item.line_total|integer_number }}</td>
                     </tr>
                     {% else %}
                     <tr><td colspan="6" class="empty-row">لا توجد أصناف مسجلة</td></tr>
@@ -65,12 +65,12 @@
         <footer class="invoice-footer">
             <div class="invoice-count"><span>عدد الأصناف</span><strong>{{ invoice.items|length }}</strong></div>
             <div class="invoice-totals">
-                <div><span>مجموع الأصناف</span><strong>{{ invoice.subtotal|number }}</strong></div>
-                <div><span>الخصم</span><strong>{{ invoice.discount_amount|number }}</strong></div>
-                <div><span>الضريبة</span><strong>{{ invoice.tax_amount|number }}</strong></div>
-                <div class="grand-total"><span>الإجمالي النهائي</span><strong>{{ invoice.total_amount|number }}</strong></div>
-                <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
-                <div class="remaining-total"><span>المتبقي</span><strong>{{ (invoice.total_amount - invoice.paid_amount)|number }}</strong></div>
+                <div><span>مجموع الأصناف</span><strong>{{ invoice.subtotal|integer_number }}</strong></div>
+                <div><span>الخصم</span><strong>{{ invoice.discount_amount|integer_number }}</strong></div>
+                <div><span>الضريبة</span><strong>{{ invoice.tax_amount|integer_number }}</strong></div>
+                <div class="grand-total"><span>الإجمالي النهائي</span><strong>{{ invoice.total_amount|integer_number }}</strong></div>
+                <div><span>المدفوع</span><strong>{{ invoice.paid_amount|integer_number }}</strong></div>
+                <div class="remaining-total"><span>المتبقي</span><strong>{{ (invoice.total_amount - invoice.paid_amount)|integer_number }}</strong></div>
             </div>
         </footer>
         <div class="invoice-signatures">

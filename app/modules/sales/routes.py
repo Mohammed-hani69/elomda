@@ -9,7 +9,7 @@ from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.branches.models import Warehouse
 from app.modules.customers.models import Customer
-from app.modules.inventory.services import InventoryError
+from app.modules.inventory.services import InventoryError, InventoryService
 from app.modules.products.models import Product, ProductBarcode, ProductUnit
 from app.modules.sales.models import (
     CustomerPayment,
@@ -25,7 +25,7 @@ from app.modules.sales.models import (
 from app.modules.sales.services import SalesError, SalesService
 from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
 from app.modules.treasury.services import TreasuryError, TreasuryService
-from app.numbers import format_number
+from app.numbers import format_integer_number, format_number
 
 
 sales_bp = Blueprint("sales", __name__, url_prefix="/sales")
@@ -38,11 +38,22 @@ def next_invoice_reference(invoice_id=None):
     return f"INV-{datetime.now().strftime('%Y%m%d')}-{invoice_id:06d}"
 
 
+def is_system_admin(user):
+    return any(role.is_active and role.code == "admin" for role in user.roles)
+
+
 def decimal(value, default="0"):
     try:
         return Decimal(str(value or default))
     except Exception:
         return None
+
+
+def invoice_whole_number(value, field_name, default="0"):
+    amount = decimal(value, default)
+    if amount is None or amount != amount.to_integral_value():
+        raise SalesError(f"{field_name} يجب أن يكون رقمًا صحيحًا بدون كسور")
+    return amount
 
 
 def optional_datetime(value):
@@ -272,25 +283,29 @@ def create_invoice():
             if not lines:
                 raise SalesError("يجب إضافة صنف واحد على الأقل")
 
-            paid_amount = decimal(request.form.get("paid_amount"), "0")
-            destination_fields = {}
-            payment_method = None
-            if paid_amount is None or paid_amount < 0:
+            payment_type = request.form.get("payment_type", "credit")
+            if payment_type not in {"cash", "credit", "partial"}:
+                raise SalesError("نوع الدفع غير صحيح")
+            paid_amount = invoice_whole_number(request.form.get("paid_amount"), "المدفوع")
+            if payment_type == "partial" and paid_amount < 0:
                 raise SalesError("قيمة المدفوع غير صحيحة")
-            if paid_amount > 0:
-                destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
-                payment_method = TreasuryService.validate_payment_method(request.form.get("payment_method"))
+            discount_amount = invoice_whole_number(
+                request.form.get("discount_amount"), "خصم الفاتورة"
+            )
+            tax_amount = invoice_whole_number(
+                request.form.get("tax_amount"), "ضريبة الفاتورة"
+            )
+            if discount_amount < 0 or tax_amount < 0:
+                raise SalesError("الخصم والضريبة لا يمكن أن يكونا سالبين")
 
             invoice = SalesInvoice(
                 reference=f"TMP-{uuid4().hex}",
                 customer_id=int(request.form.get("customer_id") or 0),
                 warehouse_id=int(request.form.get("warehouse_id") or 0),
-                payment_type=request.form.get("payment_type", "credit"),
-                discount_amount=decimal(request.form.get("discount_amount"), "0"),
-                tax_amount=decimal(request.form.get("tax_amount"), "0"),
-                paid_amount=paid_amount,
-                **destination_fields,
-                payment_method=payment_method,
+                payment_type=payment_type,
+                discount_amount=discount_amount,
+                tax_amount=tax_amount,
+                paid_amount=Decimal("0"),
                 created_by_id=get_current_user().id,
             )
             db.session.add(invoice)
@@ -304,9 +319,21 @@ def create_invoice():
             db.session.flush()
 
             subtotal = Decimal("0")
+            cost_total = Decimal("0")
             for line in lines:
-                if line["quantity"] is None or line["unit_price"] is None or line["quantity"] <= 0:
+                for field, label in (
+                    ("quantity", "الكمية"),
+                    ("unit_price", "سعر الوحدة"),
+                    ("discount", "خصم الصنف"),
+                    ("tax", "ضريبة الصنف"),
+                ):
+                    value = line[field]
+                    if value is None or value != value.to_integral_value():
+                        raise SalesError(f"{label} يجب أن يكون رقمًا صحيحًا بدون كسور")
+                if line["quantity"] <= 0 or line["unit_price"] < 0:
                     raise SalesError("تحقق من كميات وأسعار الأصناف")
+                if line["discount"] < 0 or line["tax"] < 0:
+                    raise SalesError("خصم وضريبة الصنف لا يمكن أن يكونا سالبين")
                 product = db.session.get(Product, line["product_id"])
                 product_unit = ProductUnit.query.filter_by(
                     product_id=line["product_id"],
@@ -316,24 +343,52 @@ def create_invoice():
                 if product is None or not product.is_active or product_unit is None:
                     raise SalesError("المنتج أو وحدة البيع غير صالحة")
                 line_total = line["quantity"] * line["unit_price"] - (line["discount"] or 0) + (line["tax"] or 0)
+                base_quantity = InventoryService.get_base_quantity(
+                    line["product_id"],
+                    line["unit_id"],
+                    line["quantity"],
+                )
+                unit_cost = product.cost_price or Decimal("0")
+                line_cost = base_quantity * unit_cost
                 db.session.add(SalesInvoiceItem(
                     sales_invoice_id=invoice.id,
                     product_id=line["product_id"],
                     unit_id=line["unit_id"],
                     quantity=line["quantity"],
                     unit_price=line["unit_price"],
+                    unit_cost=unit_cost,
                     discount_amount=line["discount"] or 0,
                     tax_amount=line["tax"] or 0,
                     line_total=line_total,
+                    cost_total=line_cost,
                 ))
                 subtotal += line_total
+                cost_total += line_cost
 
             invoice.subtotal = subtotal
             invoice.total_amount = subtotal - (invoice.discount_amount or 0) + (invoice.tax_amount or 0)
+            if invoice.total_amount < 0:
+                raise SalesError("إجمالي الفاتورة لا يمكن أن يكون سالبًا")
+            invoice.cost_total = cost_total
+            invoice.gross_profit = invoice.total_amount - cost_total
+            invoice.paid_amount = (
+                invoice.total_amount if payment_type == "cash"
+                else paid_amount if payment_type == "partial"
+                else Decimal("0")
+            )
+            if invoice.paid_amount is None or invoice.paid_amount < 0:
+                raise SalesError("قيمة المدفوع غير صحيحة")
             if invoice.payment_type == "cash" and invoice.paid_amount < invoice.total_amount:
                 raise SalesError("دفعة الفاتورة النقدية يجب أن تساوي الإجمالي")
             if invoice.paid_amount > invoice.total_amount:
                 raise SalesError("المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة")
+            if invoice.paid_amount > 0:
+                destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
+                for field, value in destination_fields.items():
+                    setattr(invoice, field, value)
+                invoice.payment_method = TreasuryService.validate_payment_method(
+                    request.form.get("payment_method")
+                )
             SalesService.deduct_invoice_stock(invoice, get_current_user().id)
             db.session.commit()
             flash("تم إنشاء فاتورة البيع وخصم الكميات من المخزن", "success")
@@ -350,6 +405,7 @@ def create_invoice():
         banks=banks,
         wallets=wallets,
         invoice_reference=next_invoice_reference(),
+        show_profit_preview=is_system_admin(get_current_user()),
     )
 
 
@@ -371,6 +427,7 @@ def invoice_products_search():
         ),
     ).distinct().order_by(Product.name.asc()).limit(12).all()
 
+    show_costs = is_system_admin(get_current_user())
     return jsonify(products=[
         {
             "product_id": product.id,
@@ -380,7 +437,12 @@ def invoice_products_search():
                 {
                     "unit_id": product_unit.unit_id,
                     "unit_name": product_unit.unit.name,
-                    "sale_price": format_number(product.sale_price * product_unit.conversion_factor),
+                    "sale_price": format_integer_number(
+                        product.sale_price * product_unit.conversion_factor
+                    ),
+                    **({
+                        "unit_cost": format_number(product.cost_price * product_unit.conversion_factor),
+                    } if show_costs else {}),
                 }
                 for product_unit in product.product_units
                 if product_unit.is_sale_unit
@@ -409,14 +471,21 @@ def invoice_product_by_barcode():
     if product_unit is None:
         return jsonify(error="وحدة هذا الباركود غير مفعّلة للبيع"), 422
 
-    return jsonify(
+    result = dict(
         product_id=barcode.product_id,
         product_name=barcode.product.name,
-        sale_price=format_number(barcode.product.sale_price * product_unit.conversion_factor),
+        sale_price=format_integer_number(
+            barcode.product.sale_price * product_unit.conversion_factor
+        ),
         unit_id=product_unit.unit_id,
         unit_name=product_unit.unit.name,
         barcode=barcode.barcode,
     )
+    if is_system_admin(get_current_user()):
+        result["unit_cost"] = format_number(
+            barcode.product.cost_price * product_unit.conversion_factor
+        )
+    return jsonify(result)
 
 
 @sales_bp.route("/invoices/<int:invoice_id>")

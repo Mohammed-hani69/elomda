@@ -46,28 +46,25 @@
                     <div><span>العميل</span><strong>{{ invoice.customer.name }}</strong></div>
                     <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
                     <div><span>الحالة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة','cancelled':'ملغاة'}.get(invoice.status, invoice.status) }}</strong></div>
-                    <div><span>الإجمالي</span><strong>{{ invoice.total_amount|number }}</strong></div>
-                    <div><span>المدفوع</span><strong>{{ invoice.paid_amount|number }}</strong></div>
-                    <div><span>تكلفة البضاعة</span><strong>{{ invoice.cost_total|number }}</strong></div>
-                    <div><span>الهامش الإجمالي</span><strong>{{ invoice.gross_profit|number }}</strong></div>
+                    <div><span>الإجمالي</span><strong>{{ invoice.total_amount|integer_number }}</strong></div>
+                    <div><span>المدفوع</span><strong>{{ invoice.paid_amount|integer_number }}</strong></div>
                 </div>
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>التكلفة</th><th>الإجمالي</th></tr>
+                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>
                         </thead>
                         <tbody>
                             {% for item in invoice.items %}
                             <tr>
                                 <td>{{ item.product.name }}</td>
                                 <td>{{ item.unit.name }}</td>
-                                <td>{{ item.quantity|number }}</td>
-                                <td>{{ item.unit_price|number }}</td>
-                                <td>{{ item.unit_cost|number }}</td>
-                                <td>{{ item.line_total|number }}</td>
+                                <td>{{ item.quantity|integer_number }}</td>
+                                <td>{{ item.unit_price|integer_number }}</td>
+                                <td>{{ item.line_total|integer_number }}</td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="6"><div class="empty-state">لا توجد أصناف</div></td></tr>
+                            <tr><td colspan="5"><div class="empty-state">لا توجد أصناف</div></td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

@@ -150,6 +150,9 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
             unit_id=self.piece_unit_id,
         ).one()
         self.assertEqual(response.data.count(barcode.barcode.encode()), 100)
+        self.assertIn(b"38" , response.data)
+        self.assertIn(b"40" , response.data)
+        self.assertIn(b"25" , response.data)
 
     def test_order_prints_one_label_for_each_ordered_piece(self):
         response = self.client.get(

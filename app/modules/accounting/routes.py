@@ -15,6 +15,7 @@ accounting_bp = Blueprint("accounting", __name__, url_prefix="/accounting")
 @accounting_bp.route("/accounts", methods=["GET"])
 @permission_required("accounting.view")
 def accounts():
+    AccountingService.ensure_default_accounts()
     accounts = Account.query.order_by(Account.code.asc()).all()
     return render_template("modules/accounting/accounts.html", accounts=accounts)
 

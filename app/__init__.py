@@ -7,7 +7,7 @@ from flask import Flask, request, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import db, migrate
-from app.numbers import format_number
+from app.numbers import format_integer_number, format_number
 
 
 def create_app(config_object=None):
@@ -24,6 +24,7 @@ def create_app(config_object=None):
     )
 
     app.jinja_env.filters["number"] = format_number
+    app.jinja_env.filters["integer_number"] = format_integer_number
     app.jinja_env.finalize = format_number
 
     app.config.setdefault("PERMANENT_SESSION_LIFETIME", timedelta(hours=int(os.environ.get("SESSION_LIFETIME_HOURS", "8"))))
@@ -85,6 +86,17 @@ def create_app(config_object=None):
     app.register_blueprint(expenses_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(reports_bp)
+
+    @app.before_request
+    def ensure_accounting_chart():
+        if app.config.get("ACCOUNTING_CHART_READY"):
+            return
+        try:
+            from app.modules.accounting.services import AccountingService
+            AccountingService.ensure_default_accounts()
+            app.config["ACCOUNTING_CHART_READY"] = True
+        except Exception:
+            db.session.rollback()
 
     @app.cli.command("create-admin")
     def create_admin():

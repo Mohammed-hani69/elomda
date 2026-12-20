@@ -1,4 +1,9 @@
 .sales-form { max-width: var(--form-width-wide); }
+.sales-form [hidden] { display: none !important; }
+.sales-invoice-preview { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid rgba(109,40,217,.14); border-radius: 8px; color: var(--text-secondary); background: rgba(109,40,217,.035); font-size: 13px; }
+.sales-invoice-preview strong { color: var(--text-primary); }
+.sales-profit-preview .sales-summary { margin: 0; }
+.sales-profit-preview .sales-summary strong { color: var(--primary); }
 .sales-lines { display: grid; gap: 10px; }
 .sales-line { display: grid; grid-template-columns: minmax(210px,1.5fr) minmax(135px,.9fr) repeat(4,minmax(110px,.7fr)) 34px; align-items: end; gap: 10px; padding: 12px; border: 1px solid rgba(109,40,217,.14); border-radius: 10px; background: linear-gradient(110deg, #fff, rgba(109,40,217,.025), rgba(244,119,33,.025)); }
 .sales-line select, .sales-line input { height: var(--control-height); width: 100%; min-width: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; }

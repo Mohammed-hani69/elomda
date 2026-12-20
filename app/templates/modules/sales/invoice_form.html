@@ -48,9 +48,9 @@
                                 <option value="credit">آجل</option><option value="cash">نقدي</option><option value="partial">جزئي</option>
                             </select>
                         </div>
-                        <div class="form-field">
+                        <div class="form-field payment-amount-field" hidden>
                             <label for="paid-amount">المدفوع</label>
-                            <input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0">
+                            <input id="paid-amount" name="paid_amount" type="number" step="1" min="0" value="0" readonly>
                         </div>
                         <div class="form-field payment-destination-field" hidden>
                             <label for="invoice-destination">استلام الدفعة في</label>
@@ -71,6 +71,10 @@
                 </section>
                 <section class="form-section">
                     <h2>الأصناف</h2>
+                    <div class="sales-invoice-preview" role="status" aria-live="polite">
+                        <span id="sales-product-count">عدد المنتجات المختارة: 0 — لا يوجد حد ثابت لعدد الأصناف.</span>
+                        <span>الإجمالي الحالي: <strong id="sales-invoice-total">0</strong></span>
+                    </div>
                     <dialog class="barcode-camera-dialog" id="barcode-camera-dialog" aria-labelledby="barcode-camera-title">
                         <div class="camera-dialog-header">
                             <div><h3 id="barcode-camera-title">قراءة الباركود بالكاميرا</h3><p id="camera-status" role="status" aria-live="polite">وجّه الكاميرا إلى باركود المنتج.</p></div>
@@ -100,10 +104,10 @@
                                 <span class="barcode-feedback" role="status" aria-live="polite"></span>
                             </div>
                             <label class="sales-line-field"><span>وحدة البيع</span><select name="unit_ids" class="sales-unit" aria-label="وحدة البيع" required disabled><option value="">اختر الوحدة</option></select></label>
-                            <label class="sales-line-field"><span>الكمية</span><input name="quantities" type="number" step="0.000001" min="0.000001" placeholder="أدخل الكمية" aria-label="الكمية"></label>
-                            <label class="sales-line-field"><span>سعر الوحدة</span><input name="unit_prices" type="number" step="0.0001" min="0" placeholder="أدخل سعر الوحدة" aria-label="سعر الوحدة"></label>
-                            <label class="sales-line-field"><span>خصم الصنف</span><input name="discounts" type="number" step="0.0001" min="0" value="0" placeholder="قيمة الخصم" aria-label="خصم الصنف"></label>
-                            <label class="sales-line-field"><span>ضريبة الصنف</span><input name="taxes" type="number" step="0.0001" min="0" value="0" placeholder="قيمة الضريبة" aria-label="ضريبة الصنف"></label>
+                            <label class="sales-line-field"><span>الكمية</span><input name="quantities" type="number" step="1" min="1" placeholder="أدخل الكمية" aria-label="الكمية"></label>
+                            <label class="sales-line-field"><span>سعر الوحدة</span><input name="unit_prices" type="number" step="1" min="0" placeholder="أدخل سعر الوحدة" aria-label="سعر الوحدة"></label>
+                            <label class="sales-line-field"><span>خصم الصنف</span><input name="discounts" type="number" step="1" min="0" value="0" placeholder="قيمة الخصم" aria-label="خصم الصنف"></label>
+                            <label class="sales-line-field"><span>ضريبة الصنف</span><input name="taxes" type="number" step="1" min="0" value="0" placeholder="قيمة الضريبة" aria-label="ضريبة الصنف"></label>
                             <button class="remove-line-button remove-sales-line" type="button" aria-label="حذف الصنف من الفاتورة" title="حذف الصنف">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
                             </button>
@@ -114,10 +118,21 @@
                 <section class="form-section">
                     <h2>الإجماليات</h2>
                     <div class="form-grid">
-                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="0.0001" min="0" value="0"></div>
-                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="1" min="0" value="0"></div>
+                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="1" min="0" value="0"></div>
                     </div>
                 </section>
+                {% if show_profit_preview %}
+                <section class="form-section sales-profit-preview" aria-live="polite">
+                    <h2>ملخص الربحية — خاص بمدير النظام</h2>
+                    <div class="sales-summary">
+                        <div><span>تكلفة المنتجات المباعة</span><strong id="sales-cost-total">0</strong></div>
+                        <div><span>ربح الفاتورة</span><strong id="sales-gross-profit">0</strong></div>
+                        <div><span>نسبة هامش الربح</span><strong id="sales-profit-margin">0%</strong></div>
+                    </div>
+                    <small class="form-help">هذه بيانات داخلية تقديرية، ولا تظهر في الفاتورة المطبوعة.</small>
+                </section>
+                {% endif %}
                 <div class="form-actions">
                     <button class="primary-button" type="submit">حفظ الفاتورة وخصم الكميات</button>
                     <a class="secondary-button" href="{{ url_for('sales.invoices') }}">إلغاء</a>
@@ -126,20 +141,6 @@
         </main>
     </div>
 </div>
-<script>
-    const paidAmountInput = document.getElementById("paid-amount");
-    const paymentDestinationFields = document.querySelectorAll(".payment-destination-field");
-    const invoiceDestinationSelect = document.getElementById("invoice-destination");
-    const invoicePaymentMethodSelect = document.getElementById("invoice-payment-method");
-    const updatePaymentFields = () => {
-        const hasPayment = Number(paidAmountInput.value) > 0;
-        paymentDestinationFields.forEach((field) => { field.hidden = !hasPayment; });
-        invoiceDestinationSelect.required = hasPayment;
-        invoicePaymentMethodSelect.required = hasPayment;
-    };
-    paidAmountInput.addEventListener("input", updatePaymentFields);
-    updatePaymentFields();
-</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/modules/sales/sales.js') }}" defer></script>
