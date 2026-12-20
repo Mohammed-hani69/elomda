@@ -89,11 +89,33 @@ class ReportService:
 
         expense_total = db.session.query(func.coalesce(func.sum(Expense.total_amount), 0)).filter(Expense.status == "approved", Expense.expense_date >= month).scalar()
 
-        sales_revenue = db.session.query(func.coalesce(func.sum(SalesInvoice.total_amount), 0)).filter(SalesInvoice.status.in_(active_statuses), SalesInvoice.created_at >= month).scalar()
-        sales_cogs = db.session.query(func.coalesce(func.sum(SalesInvoice.cost_total), 0)).filter(SalesInvoice.status.in_(active_statuses), SalesInvoice.created_at >= month).scalar()
-        return_revenue = db.session.query(func.coalesce(func.sum(SalesReturnLine.quantity * SalesReturnLine.unit_price), 0)).join(SalesReturn, SalesReturn.id == SalesReturnLine.sales_return_id).filter(SalesReturn.status == "approved", SalesReturn.created_at >= month).scalar()
-        return_cogs = db.session.query(func.coalesce(func.sum(SalesReturnLine.quantity * SalesInvoiceItem.unit_cost), 0)).join(SalesInvoiceItem, SalesInvoiceItem.id == SalesReturnLine.sales_invoice_item_id).join(SalesReturn, SalesReturn.id == SalesReturnLine.sales_return_id).filter(SalesReturn.status == "approved", SalesReturn.created_at >= month).scalar()
-        net_profit = ReportService.decimal_sum(sales_revenue) - ReportService.decimal_sum(return_revenue) - ReportService.decimal_sum(sales_cogs) + ReportService.decimal_sum(return_cogs) - ReportService.decimal_sum(expense_total)
+        sales_revenue_query = db.session.query(func.coalesce(func.sum(SalesInvoice.total_amount), 0)).join(Warehouse, Warehouse.id == SalesInvoice.warehouse_id).filter(SalesInvoice.status.in_(active_statuses), SalesInvoice.created_at >= month)
+        sales_cogs_query = db.session.query(func.coalesce(func.sum(SalesInvoice.cost_total), 0)).join(Warehouse, Warehouse.id == SalesInvoice.warehouse_id).filter(SalesInvoice.status.in_(active_statuses), SalesInvoice.created_at >= month)
+        return_revenue_query = db.session.query(func.coalesce(func.sum(SalesReturnLine.quantity * SalesReturnLine.unit_price), 0)).join(SalesReturn, SalesReturn.id == SalesReturnLine.sales_return_id).join(Warehouse, Warehouse.id == SalesReturn.warehouse_id).filter(SalesReturn.status == "approved", SalesReturn.created_at >= month)
+        return_cogs_query = db.session.query(func.coalesce(func.sum(SalesReturnLine.quantity * SalesInvoiceItem.unit_cost), 0)).join(SalesInvoiceItem, SalesInvoiceItem.id == SalesReturnLine.sales_invoice_item_id).join(SalesReturn, SalesReturn.id == SalesReturnLine.sales_return_id).join(Warehouse, Warehouse.id == SalesReturn.warehouse_id).filter(SalesReturn.status == "approved", SalesReturn.created_at >= month)
+
+        if warehouse_id:
+            sales_revenue_query = sales_revenue_query.filter(SalesInvoice.warehouse_id == warehouse_id)
+            sales_cogs_query = sales_cogs_query.filter(SalesInvoice.warehouse_id == warehouse_id)
+            return_revenue_query = return_revenue_query.filter(SalesReturn.warehouse_id == warehouse_id)
+            return_cogs_query = return_cogs_query.filter(SalesReturn.warehouse_id == warehouse_id)
+        if branch_id:
+            sales_revenue_query = sales_revenue_query.filter(Warehouse.branch_id == branch_id)
+            sales_cogs_query = sales_cogs_query.filter(Warehouse.branch_id == branch_id)
+            return_revenue_query = return_revenue_query.filter(Warehouse.branch_id == branch_id)
+            return_cogs_query = return_cogs_query.filter(Warehouse.branch_id == branch_id)
+
+        sales_revenue = sales_revenue_query.scalar()
+        sales_cogs = sales_cogs_query.scalar()
+        return_revenue = return_revenue_query.scalar()
+        return_cogs = return_cogs_query.scalar()
+        gross_profit = (
+            ReportService.decimal_sum(sales_revenue)
+            - ReportService.decimal_sum(return_revenue)
+            - ReportService.decimal_sum(sales_cogs)
+            + ReportService.decimal_sum(return_cogs)
+        )
+        net_profit = gross_profit - ReportService.decimal_sum(expense_total)
 
         best_products = db.session.query(
             Product.id, Product.name, func.sum(SalesInvoiceItem.quantity).label("quantity"), func.sum(SalesInvoiceItem.line_total).label("amount")
@@ -177,6 +199,7 @@ class ReportService:
             "receivables": ReportService.decimal_sum(receivables_query.scalar()),
             "supplier_due": ReportService.decimal_sum(supplier_due_query.scalar()),
             "expenses": ReportService.decimal_sum(expense_total),
+            "gross_profit": gross_profit,
             "net_profit": net_profit,
             "best_products": best_products,
             "low_stock": low_stock_query.limit(8).all(),

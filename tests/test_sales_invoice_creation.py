@@ -178,6 +178,19 @@ class SalesInvoiceCreationTests(unittest.TestCase):
         self.assertEqual(invoice.paid_amount, Decimal("60.0000"))
         self.assertEqual(invoice.cashbox_id, self.cashbox_id)
 
+    def test_dashboard_shows_gross_profit_before_expenses(self):
+        response = self.client.post("/sales/invoices/new", data=self.invoice_data("credit"))
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+        invoice.status = "approved"
+        db.session.commit()
+
+        dashboard = self.client.get("/dashboard")
+        rendered = dashboard.get_data(as_text=True)
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn("الربح قبل المصاريف", rendered)
+        self.assertIn("<strong class=\"stat-value\">20</strong>", rendered)
+
     def test_partial_invoice_keeps_user_entered_payment_amount(self):
         response = self.client.post(
             "/sales/invoices/new",
