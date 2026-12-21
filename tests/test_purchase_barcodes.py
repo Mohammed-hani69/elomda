@@ -165,8 +165,11 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         stylesheet = stylesheet_response.get_data(as_text=True)
         stylesheet_response.close()
 
-        self.assertIn('data-width="38" data-height="25"', rendered)
-        self.assertIn('data-width="40" data-height="25"', rendered)
+        self.assertIn('data-width="50" data-height="25" data-size-name="كبير">مقاس كبير — 50 × 25 مم', rendered)
+        self.assertIn('data-width="38" data-height="25" data-size-name="صغير">مقاس صغير — 38 × 25 مم', rendered)
+        self.assertIn("--sticker-width: 50mm; --sticker-height: 25mm", stylesheet)
+        self.assertIn("box-sizing: border-box; width: var(--sticker-width); height: var(--sticker-height)", stylesheet)
+        self.assertIn("مقياس 100%", rendered)
         self.assertNotIn('<img class="print-logo"', rendered)
         self.assertIn(".barcode-svg { display: block; width: 100%; height: 100%;", stylesheet)
         self.assertIn("grid-template-rows: auto minmax(0, 1fr) auto", stylesheet)

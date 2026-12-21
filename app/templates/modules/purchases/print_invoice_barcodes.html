@@ -22,10 +22,11 @@
     <section class="barcode-size-controls" aria-label="اختيار مقاس الباركود">
         <span class="barcode-size-label">مقاس الباركود</span>
         <div class="barcode-size-options" role="group" aria-label="مقاسات الباركود">
-            <button class="barcode-size-option" type="button" data-width="38" data-height="25" data-size-name="كبير">مقاس كبير — 38 × 25 مم</button>
-            <button class="barcode-size-option" type="button" data-width="40" data-height="25" data-size-name="صغير">مقاس صغير — 40 × 25 مم</button>
+            <button class="barcode-size-option" type="button" data-width="50" data-height="25" data-size-name="كبير">مقاس كبير — 50 × 25 مم</button>
+            <button class="barcode-size-option" type="button" data-width="38" data-height="25" data-size-name="صغير">مقاس صغير — 38 × 25 مم</button>
         </div>
         <strong id="selected-sticker-size" class="selected-sticker-size">المقاس المحدد: كبير</strong>
+        <small class="barcode-print-help">للطباعة بالحجم الفعلي، اختر مقياس 100% وألغِ خيار ملاءمة الصفحة.</small>
     </section>
     <header class="barcode-page-heading">
         <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
@@ -53,7 +54,7 @@
     <script>
         const stickerOptions = [...document.querySelectorAll(".barcode-size-option")];
         const selectedStickerSize = document.getElementById("selected-sticker-size");
-        const defaultStickerSize = { width: 38, height: 25, name: "كبير" };
+        const defaultStickerSize = { width: 50, height: 25, name: "كبير" };
         const savedStickerSize = JSON.parse(localStorage.getItem("purchaseBarcodeStickerSize") || "null");
 
         const applyStickerSize = (option) => {
