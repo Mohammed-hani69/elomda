@@ -134,6 +134,12 @@ def ledger():
     return render_template("modules/accounting/ledger.html", rows=rows, accounts=accounts, selected_account_id=account_id)
 
 
+@accounting_bp.route("/guide")
+@permission_required("accounting.view")
+def guide():
+    return render_template("modules/accounting/guide.html")
+
+
 @accounting_bp.route("/trial-balance")
 @permission_required("accounting.view")
 def trial_balance():

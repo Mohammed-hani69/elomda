@@ -1,0 +1,7 @@
+<nav class="accounting-nav" aria-label="تبويبات المحاسبة">
+    <a class="{{ 'active' if request.endpoint == 'accounting.accounts' else '' }}" href="{{ url_for('accounting.accounts') }}">شجرة الحسابات</a>
+    <a class="{{ 'active' if request.endpoint == 'accounting.journal' else '' }}" href="{{ url_for('accounting.journal') }}">القيود اليومية</a>
+    <a class="{{ 'active' if request.endpoint == 'accounting.ledger' else '' }}" href="{{ url_for('accounting.ledger') }}">دفتر الأستاذ</a>
+    <a class="{{ 'active' if request.endpoint == 'accounting.trial_balance' else '' }}" href="{{ url_for('accounting.trial_balance') }}">ميزان المراجعة</a>
+    <a class="{{ 'active' if request.endpoint == 'accounting.guide' else '' }}" href="{{ url_for('accounting.guide') }}">الدليل</a>
+</nav>

@@ -36,16 +36,13 @@
         {% for label in labels %}
         {% for copy in range(label.quantity|default(1)) %}
         <article class="print-label">
-            <img class="print-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
             <strong>{{ label.product.name }}</strong>
-            <span>{{ label.product.code }}</span>
             <svg class="barcode-svg" viewBox="0 0 95 40" role="img" aria-label="باركود {{ label.barcode }}" shape-rendering="crispEdges">
                 {% for bit in label.bars %}
                 {% if bit == '1' %}<rect x="{{ loop.index0 }}" y="0" width="1" height="40" fill="#111"></rect>{% endif %}
                 {% endfor %}
             </svg>
             <code>{{ label.barcode }}</code>
-            <small>{{ label.unit.name }}</small>
         </article>
         {% endfor %}
         {% endfor %}

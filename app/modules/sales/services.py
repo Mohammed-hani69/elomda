@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 
 from app.extensions import db
-from app.modules.accounting.models import JournalEntry
+from app.modules.accounting.models import Account, JournalEntry
 from app.modules.accounting.services import AccountingService
 from app.modules.customers.models import CustomerTransaction
 from app.modules.inventory.models import StockBalance, StockMovement
@@ -22,6 +22,71 @@ class SalesError(ValueError):
 
 
 class SalesService:
+    @staticmethod
+    def create_invoice_accounting_entry(invoice, approved_by_id):
+        existing = JournalEntry.query.filter_by(
+            source_type="sales_invoice",
+            source_id=invoice.id,
+        ).first()
+        if existing:
+            return existing
+
+        customer_account = Account.query.filter_by(code="1201").first()
+        revenue_account = Account.query.filter_by(code="4001").first()
+        cogs_account = Account.query.filter_by(code="5001").first()
+        inventory_account = Account.query.filter_by(code="1301").first()
+        if not all((customer_account, revenue_account, cogs_account, inventory_account)):
+            raise SalesError("حسابات العملاء والمبيعات وتكلفة البضاعة والمخزون غير معرفة")
+
+        invoice_entry = AccountingService.create_entry(
+            reference=f"SINV-{invoice.reference}",
+            description=f"فاتورة مبيعات {invoice.reference}",
+            source_type="sales_invoice",
+            source_id=invoice.id,
+            lines=(
+                {
+                    "account_id": customer_account.id,
+                    "debit": invoice.total_amount,
+                    "credit": 0,
+                    "description": "ذمة العميل",
+                },
+                {
+                    "account_id": revenue_account.id,
+                    "debit": 0,
+                    "credit": invoice.total_amount,
+                    "description": "إيراد المبيعات",
+                },
+            ),
+            created_by_id=approved_by_id,
+        )
+        AccountingService.approve_entry(invoice_entry, approved_by_id, commit=False)
+
+        if invoice.cost_total > 0:
+            cogs_entry = AccountingService.create_entry(
+                reference=f"COGS-{invoice.reference}",
+                description=f"تكلفة بضاعة فاتورة مبيعات {invoice.reference}",
+                source_type="sales_invoice_cogs",
+                source_id=invoice.id,
+                lines=(
+                    {
+                        "account_id": cogs_account.id,
+                        "debit": invoice.cost_total,
+                        "credit": 0,
+                        "description": "تكلفة البضاعة المباعة",
+                    },
+                    {
+                        "account_id": inventory_account.id,
+                        "debit": 0,
+                        "credit": invoice.cost_total,
+                        "description": "خفض المخزون",
+                    },
+                ),
+                created_by_id=approved_by_id,
+            )
+            AccountingService.approve_entry(cogs_entry, approved_by_id, commit=False)
+
+        return invoice_entry
+
     @staticmethod
     def decimal(value, field_name, allow_zero=True):
         try:
@@ -105,6 +170,7 @@ class SalesService:
         invoice.approved_at = datetime.now(timezone.utc)
         invoice.cost_total = cost_total
         invoice.gross_profit = invoice.total_amount - cost_total
+        SalesService.create_invoice_accounting_entry(invoice, approved_by_id)
 
         if invoice.payment_type == "cash" and invoice.paid_amount < invoice.total_amount:
             raise SalesError("يجب أن تغطي دفعة الفاتورة النقدية إجماليها")
@@ -318,6 +384,28 @@ class SalesService:
         invoice.cancelled_at = datetime.now(timezone.utc)
 
         if was_approved:
+            original_entry = JournalEntry.query.filter_by(
+                source_type="sales_invoice",
+                source_id=invoice.id,
+            ).first()
+            if original_entry:
+                AccountingService.reverse_entry(
+                    original_entry,
+                    approved_by_id,
+                    f"إلغاء فاتورة مبيعات {invoice.reference}",
+                )
+
+            cogs_entry = JournalEntry.query.filter_by(
+                source_type="sales_invoice_cogs",
+                source_id=invoice.id,
+            ).first()
+            if cogs_entry:
+                AccountingService.reverse_entry(
+                    cogs_entry,
+                    approved_by_id,
+                    f"عكس تكلفة إلغاء فاتورة مبيعات {invoice.reference}",
+                )
+
             db.session.add(CustomerTransaction(
                 customer_id=invoice.customer_id,
                 reference=invoice.reference,

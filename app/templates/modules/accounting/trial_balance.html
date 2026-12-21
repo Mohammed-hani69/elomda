@@ -12,6 +12,7 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
+            {% include "modules/accounting/_nav.html" %}
             <div class="page-heading"><div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>ميزان المراجعة</h1>{{ help_tip('تقرير يلخص أرصدة الحسابات المدينة والدائنة الناتجة عن القيود المعتمدة، ويساعد على مراجعة توازن الحسابات.') }}</div></div></div>
             <section class="panel trial-panel accounting-table-panel">
                 <div class="accounting-section-heading"><h2>أرصدة الحسابات</h2>{{ help_tip('يعرض التقرير إجمالي الحركة المدينة والدائنة ورصيد كل حساب ضمن البيانات المعتمدة.') }}</div>

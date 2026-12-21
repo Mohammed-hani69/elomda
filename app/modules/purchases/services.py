@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.modules.accounting.models import JournalEntry
+from app.modules.accounting.models import Account, JournalEntry
 from app.modules.accounting.services import AccountingService
 from app.modules.inventory.models import StockBalance, StockMovement
 from app.modules.inventory.services import InventoryError, InventoryService
@@ -30,6 +30,43 @@ class PurchaseError(ValueError):
 
 
 class PurchaseService:
+    @staticmethod
+    def create_invoice_accounting_entry(invoice, approved_by_id):
+        existing = JournalEntry.query.filter_by(
+            source_type="purchase_invoice",
+            source_id=invoice.id,
+        ).first()
+        if existing:
+            return existing
+
+        inventory_account = Account.query.filter_by(code="1301").first()
+        supplier_account = Account.query.filter_by(code="2101").first()
+        if inventory_account is None or supplier_account is None:
+            raise PurchaseError("حسابات المخزون أو الموردين غير معرفة في دليل الحسابات")
+
+        entry = AccountingService.create_entry(
+            reference=f"PINV-{invoice.reference}",
+            description=f"فاتورة مشتريات {invoice.reference}",
+            source_type="purchase_invoice",
+            source_id=invoice.id,
+            lines=(
+                {
+                    "account_id": inventory_account.id,
+                    "debit": invoice.total_amount,
+                    "credit": 0,
+                    "description": "إضافة بضاعة للمخزون",
+                },
+                {
+                    "account_id": supplier_account.id,
+                    "debit": 0,
+                    "credit": invoice.total_amount,
+                    "description": "ذمة المورد",
+                },
+            ),
+            created_by_id=approved_by_id,
+        )
+        return AccountingService.approve_entry(entry, approved_by_id, commit=False)
+
     @staticmethod
     def decimal(value, field_name, allow_zero=True):
         try:
@@ -121,6 +158,7 @@ class PurchaseService:
             invoice.purchase_order.approved_at = invoice.approved_at
 
         PurchaseService._receive_invoice_items(invoice, approved_by_id)
+        PurchaseService.create_invoice_accounting_entry(invoice, approved_by_id)
 
         transaction = SupplierTransaction.query.filter_by(
             source_type="purchase_invoice",

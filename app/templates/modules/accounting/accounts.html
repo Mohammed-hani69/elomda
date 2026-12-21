@@ -12,6 +12,7 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main accounting-accounts-main">
+            {% include "modules/accounting/_nav.html" %}
             <div class="page-heading">
                 <div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>شجرة الحسابات</h1>{{ help_tip('قائمة منظمة بكل الحسابات المالية التي تستخدمها القيود والتقارير لتصنيف الأموال والالتزامات والإيرادات والمصروفات.') }}</div></div>
                 {% if current_user and 'accounting.manage' in current_user.permissions %}

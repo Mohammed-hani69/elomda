@@ -116,8 +116,8 @@ def resolve_purchase_product(line):
         ).first()
 
     unit_code = line["unit_code"]
-    if unit_code not in ("PCS", "CTN"):
-        raise PurchaseError("اختر وحدة القطعة أو الكرتونة")
+    if unit_code not in ("PCS", "CTN", "KILO"):
+        raise PurchaseError("اختر وحدة القطعة أو الكرتونة أو الكيلو")
 
     carton_piece_count = line["carton_piece_count"]
 
@@ -128,14 +128,23 @@ def resolve_purchase_product(line):
             raise PurchaseError("عدد القطع في الكرتونة يجب أن يكون أكبر من صفر")
         if unit_code == "CTN" and carton_piece_count != carton_piece_count.to_integral_value():
             raise PurchaseError("عدد القطع في الكرتونة يجب أن يكون عددًا صحيحًا")
-        piece_unit = purchase_unit("PCS", "قطعة")
-        selected_unit = piece_unit if unit_code == "PCS" else purchase_unit("CTN", "كرتونة")
+        if unit_code == "KILO":
+            selected_unit = purchase_unit("KILO", "ك")
+            base_unit = selected_unit
+        else:
+            piece_unit = purchase_unit("PCS", "قطعة")
+            selected_unit = (
+                piece_unit
+                if unit_code == "PCS"
+                else purchase_unit("CTN", "كرتونة")
+            )
+            base_unit = piece_unit
         carton_piece_count = carton_piece_count or Decimal("1")
         base_cost = line["unit_cost"] / carton_piece_count if unit_code == "CTN" else line["unit_cost"]
         product = Product(
             code=f"PUR-{uuid4().hex[:12].upper()}",
             name=product_name,
-            base_unit_id=piece_unit.id,
+            base_unit_id=base_unit.id,
             cost_price=base_cost,
             sale_price=line["sale_price"] if line["sale_price"] is not None else Decimal("0"),
             minimum_stock=line["minimum_stock"] if line["minimum_stock"] is not None else Decimal("0"),
@@ -144,13 +153,13 @@ def resolve_purchase_product(line):
         db.session.add(product)
         db.session.flush()
         product.product_units.append(ProductUnit(
-            unit_id=piece_unit.id,
+            unit_id=base_unit.id,
             conversion_factor=Decimal("1"),
             is_base_unit=True,
             is_purchase_unit=True,
             is_sale_unit=True,
         ))
-        if selected_unit.id != piece_unit.id:
+        if selected_unit.id != base_unit.id:
             product.product_units.append(ProductUnit(
                 unit_id=selected_unit.id,
                 conversion_factor=carton_piece_count,
@@ -233,7 +242,7 @@ def search_purchase_products():
                 }
                 for product_unit in product.product_units
                 if product_unit.is_purchase_unit
-                and product_unit.unit.code in ("PCS", "CTN")
+                and product_unit.unit.code in ("PCS", "CTN", "KILO")
                 and product_unit.unit.is_active
             ],
         }

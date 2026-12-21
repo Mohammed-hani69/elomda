@@ -12,6 +12,7 @@
     <div class="app-content">
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
+            {% include "modules/accounting/_nav.html" %}
             <div class="page-heading"><div><p class="page-eyebrow">المحاسبة</p><div class="accounting-page-title"><h1>القيود اليومية</h1>{{ help_tip('سجل للعمليات المالية اليدوية. يتكون كل قيد من طرف مدين وطرف دائن متساويين، ثم يُعتمد لترحيله إلى الحسابات.') }}</div></div></div>
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="notice {{ category }}">{{ message }}</div>

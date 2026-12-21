@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
         select.replaceChildren(new Option("الوحدة", ""));
         const knownCodes = new Set();
         for (const unit of units) {
-            if (!["PCS", "CTN"].includes(unit.code)) {
+            if (!["PCS", "CTN", "KILO"].includes(unit.code)) {
                 continue;
             }
             const option = new Option(unit.name, unit.code);
@@ -52,6 +52,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (!knownCodes.has("CTN")) {
             select.add(new Option("كرتونة", "CTN"));
+        }
+        if (!knownCodes.has("KILO") && units.length === 0) {
+            select.add(new Option("ك", "KILO"));
         }
         select.value = "";
         updateUnitFields(row);

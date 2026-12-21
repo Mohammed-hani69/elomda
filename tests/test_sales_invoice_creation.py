@@ -11,6 +11,7 @@ from app.modules.treasury.models import Cashbox
 from app.modules.units.models import Unit
 from app.modules.users.models import Permission, Role, User
 from app.modules.sales.models import SalesInvoice
+from app.modules.accounting.models import JournalEntry
 from app.modules.accounting.models import Account
 
 
@@ -32,6 +33,8 @@ class SalesInvoiceCreationTests(unittest.TestCase):
         permissions = [
             Permission(code="sales.create", name="Create sales", is_active=True),
             Permission(code="sales.view", name="View sales", is_active=True),
+            Permission(code="accounting.view", name="View accounting", is_active=True),
+            Permission(code="sales.approve", name="Approve sales", is_active=True),
         ]
         role = Role(code="sales-admin", name="Sales admin", is_active=True, permissions=permissions)
         user = User(username="sales-admin", full_name="Sales Admin", is_active=True, roles=[role])
@@ -178,6 +181,28 @@ class SalesInvoiceCreationTests(unittest.TestCase):
         self.assertEqual(invoice.paid_amount, Decimal("60.0000"))
         self.assertEqual(invoice.cashbox_id, self.cashbox_id)
 
+    def test_accounting_pages_include_guide_tab_and_guide_content(self):
+        accounting_paths = (
+            "/accounting/accounts",
+            "/accounting/journal",
+            "/accounting/ledger",
+            "/accounting/trial-balance",
+            "/accounting/guide",
+        )
+        for path in accounting_paths:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                rendered = response.get_data(as_text=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("الدليل", rendered)
+
+        guide = self.client.get("/accounting/guide")
+        rendered = guide.get_data(as_text=True)
+        self.assertIn("دليل المحاسبة", rendered)
+        self.assertIn("الربط التلقائي بالحركات", rendered)
+        self.assertIn("شجرة الحسابات", rendered)
+        self.assertIn("ميزان المراجعة", rendered)
+
     def test_dashboard_shows_gross_profit_before_expenses(self):
         response = self.client.post("/sales/invoices/new", data=self.invoice_data("credit"))
         self.assertEqual(response.status_code, 302)
@@ -190,6 +215,33 @@ class SalesInvoiceCreationTests(unittest.TestCase):
         self.assertEqual(dashboard.status_code, 200)
         self.assertIn("الربح قبل المصاريف", rendered)
         self.assertIn("<strong class=\"stat-value\">20</strong>", rendered)
+
+    def test_sales_approval_creates_revenue_customer_and_cogs_entries(self):
+        response = self.client.post("/sales/invoices/new", data=self.invoice_data("credit"))
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+
+        approval = self.client.post(f"/sales/invoices/{invoice.id}/approve")
+        self.assertEqual(approval.status_code, 302)
+
+        revenue_entry = JournalEntry.query.filter_by(
+            source_type="sales_invoice",
+            source_id=invoice.id,
+        ).one()
+        cogs_entry = JournalEntry.query.filter_by(
+            source_type="sales_invoice_cogs",
+            source_id=invoice.id,
+        ).one()
+        self.assertEqual(revenue_entry.status, "approved")
+        self.assertEqual(cogs_entry.status, "approved")
+        self.assertEqual(
+            sum((line.debit_amount for line in revenue_entry.lines), Decimal("0")),
+            sum((line.credit_amount for line in revenue_entry.lines), Decimal("0")),
+        )
+        self.assertEqual(
+            sum((line.debit_amount for line in cogs_entry.lines), Decimal("0")),
+            sum((line.credit_amount for line in cogs_entry.lines), Decimal("0")),
+        )
 
     def test_partial_invoice_keeps_user_entered_payment_amount(self):
         response = self.client.post(

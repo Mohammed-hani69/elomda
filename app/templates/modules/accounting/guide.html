@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}دليل المحاسبة - ELOMDA ERP{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/modules/accounting/accounting.css') }}">
+{% endblock %}
+{% block body %}
+<div class="app-shell">
+    {% include "components/sidebar.html" %}
+    <div class="app-content">
+        {% include "components/topbar.html" %}
+        <main class="dashboard-main accounting-accounts-main">
+            {% include "modules/accounting/_nav.html" %}
+            <div class="page-heading">
+                <div><p class="page-eyebrow">المحاسبة</p><h1>دليل المحاسبة</h1><p class="form-help">شرح كيفية استخدام صفحات المحاسبة والربط التلقائي بالحركات المالية في النظام.</p></div>
+            </div>
+
+            <section class="accounting-guide-grid">
+                <article class="panel accounting-guide-card">
+                    <span class="accounting-guide-number">1</span>
+                    <div><h2>شجرة الحسابات</h2><p>دليل الحسابات هو قائمة الحسابات المالية المستخدمة في القيود والتقارير. يعرض رمز الحساب واسمه ونوعه ورصيده الطبيعي وحالته.</p><ul><li>الحسابات الأساسية تُنشأ تلقائيًا عند تشغيل النظام.</li><li>الخزائن والبنوك والمحافظ تُربط تلقائيًا بحسابات أصول نشطة.</li><li>أضف حسابًا يدويًا فقط عند وجود تصنيف مالي لا يشمله الدليل الحالي.</li></ul><a class="text-action" href="{{ url_for('accounting.accounts') }}">فتح شجرة الحسابات</a></div>
+                </article>
+
+                <article class="panel accounting-guide-card">
+                    <span class="accounting-guide-number">2</span>
+                    <div><h2>القيود اليومية</h2><p>تُستخدم لتسجيل عملية محاسبية يدوية أو تصحيح رقم أو حركة ليست مرتبطة بوحدة تَنشئ قيدًا تلقائيًا.</p><ul><li>أدخل مرجع القيد والبيان والأطراف المحاسبية.</li><li>كل طرف إما مدين أو دائن؛ يجب أن يتساوى إجمالي المدين مع إجمالي الدائن.</li><li>لا يؤثر القيد في الحسابات حتى اعتماده، ويمكن إنشاء قيد عكسي للقيد المعتمد.</li></ul><a class="text-action" href="{{ url_for('accounting.journal') }}">فتح القيود اليومية</a></div>
+                </article>
+
+                <article class="panel accounting-guide-card">
+                    <span class="accounting-guide-number">3</span>
+                    <div><h2>دفتر الأستاذ</h2><p>يعرض الحركة التفصيلية لكل حساب من القيود المعتمدة مع الرصيد الجاري بعد كل حركة.</p><ul><li>اختر حسابًا محددًا لتتبع حركاته فقط.</li><li>حدد فترة من وإلى لمراجعة حركة زمنية معينة.</li><li>يعتمد التقرير على القيود المعتمدة فقط، ولا يشمل المسودات أو القيود الملغاة.</li></ul><a class="text-action" href="{{ url_for('accounting.ledger') }}">فتح دفتر الأستاذ</a></div>
+                </article>
+
+                <article class="panel accounting-guide-card">
+                    <span class="accounting-guide-number">4</span>
+                    <div><h2>ميزان المراجعة</h2><p>ملخص تجميعي لإجمالي المدين والدائن ورصيد كل حساب بناءً على القيود المعتمدة.</p><ul><li>يستخدم لمراجعة اتزان النظام قبل إعداد القوائم والتقارير.</li><li>مجموع المدين ينبغي أن يساوي مجموع الدائن عند توازن القيود.</li><li>يمكن اختيار تاريخ نهاية لإظهار الأرصدة حتى ذلك التاريخ.</li></ul><a class="text-action" href="{{ url_for('accounting.trial_balance') }}">فتح ميزان المراجعة</a></div>
+                </article>
+
+                <article class="panel accounting-guide-card accounting-guide-wide">
+                    <span class="accounting-guide-number">5</span>
+                    <div><h2>الربط التلقائي بالحركات</h2><div class="accounting-guide-list">
+                        <section><h3>المبيعات</h3><p>اعتماد الفاتورة يسجل الذمم المدينة للعميل، ويُنشئ سند قبض للدفعة المسجلة ويحرك حساب الخزينة أو البنك المرتبط.</p></section>
+                        <section><h3>المشتريات</h3><p>اعتماد فاتورة الشراء يسجل ذمة المورد، ويُنشئ سند صرف للدفعة المدفوعة ويُحدِّث أرصدة الحسابات المرتبطة بالخزينة أو البنك أو المحفظة.</p></section>
+                        <section><h3>المصروفات</h3><p>اعتماد المصروف ينشئ قيدًا إلى حساب المصروف وحساب المصروفات المستحقة، وسداد المصروف ينقل أثره إلى الحساب المالي المحدد.</p></section>
+                        <section><h3>الخزينة والبنوك والمحافظ</h3><p>كل حساب مالي له حساب محاسبي مرتبط، وتُرحل سندات القبض والصرف والتحويلات إلى القيود المعتمدة تلقائيًا.</p></section>
+                    </div></div>
+                </article>
+
+                <article class="panel accounting-guide-card accounting-guide-wide">
+                    <span class="accounting-guide-number">6</span>
+                    <div><h2>سير العمل الموصى به</h2><ol class="accounting-guide-steps"><li>راجع شجرة الحسابات وتأكد من نشطية الحسابات الأساسية.</li><li>أنشئ حركة بيع أو شراء أو مصروف أو سندًا ماليًا من الوحدة المختصة بها.</li><li>اعتمد المستند من الوحدة أو شاشة الاعتماد المناسبة حتى ينشئ أثره المحاسبي.</li><li>راجع دفتر الأستاذ للحركة، ثم راجع ميزان المراجعة للتأكد من التوازن.</li><li>في حال وجود تصحيح مطلوب، أنشئ قيدًا عكسيًا ولا تحذف القيود المعتمدة مباشرةً.</li></ol></div>
+                </article>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}

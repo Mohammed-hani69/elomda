@@ -43,6 +43,7 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
             Permission(code="purchases.create", name="Create purchases", is_active=True),
             Permission(code="purchases.view", name="View purchases", is_active=True),
             Permission(code="purchases.approve", name="Approve purchases", is_active=True),
+            Permission(code="sales.create", name="Create sales", is_active=True),
             Permission(code="expenses.view", name="View expenses", is_active=True),
             Permission(code="expenses.manage", name="Manage expenses", is_active=True),
         ]
@@ -211,6 +212,11 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
         voucher = TreasuryVoucher.query.filter_by(reference=f"SUP-PAY-PAY-{invoice.reference}").one()
         self.assertEqual(voucher.status, "approved")
         self.assertEqual(voucher.voucher_type, "payment")
+        purchase_entry = JournalEntry.query.filter_by(
+            source_type="purchase_invoice",
+            source_id=invoice.id,
+        ).one()
+        self.assertEqual(purchase_entry.status, "approved")
         self.assertEqual(voucher.cashbox_id, self.cashbox_id)
         self.assertEqual(
             TreasuryService.destination_balances(
@@ -219,6 +225,38 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
             )[self.cashbox_id],
             Decimal("-40.0000"),
         )
+
+    def test_kilo_unit_is_available_for_purchase_and_sales(self):
+        response = self.client.post(
+            "/purchases/invoices/new",
+            data={
+                "supplier_id": str(self.supplier_id),
+                "warehouse_id": str(db.session.get(PurchaseInvoice, self.invoice_id).warehouse_id),
+                "payment_type": "credit",
+                "product_names": "Rice",
+                "product_ids": "",
+                "unit_ids": "",
+                "unit_codes": "KILO",
+                "quantities": "3",
+                "unit_costs": "25",
+                "sale_prices": "35",
+                "minimum_stocks": "0",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        purchase_item = PurchaseInvoice.query.filter(
+            PurchaseInvoice.reference.like("PINV-%")
+        ).order_by(PurchaseInvoice.id.desc()).one().items[0]
+        self.assertEqual(purchase_item.unit.name, "ك")
+        self.assertEqual(purchase_item.product.base_unit.name, "ك")
+
+        search_response = self.client.get(
+            "/sales/invoices/products-search?q=Rice"
+        )
+        self.assertEqual(search_response.status_code, 200)
+        product = search_response.get_json()["products"][0]
+        self.assertIn("ك", [unit["unit_name"] for unit in product["units"]])
 
     def test_purchase_entry_creates_invoice_and_approves_it_without_separate_order_flow(self):
         form_response = self.client.get("/purchases/orders/new")

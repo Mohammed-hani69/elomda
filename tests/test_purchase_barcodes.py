@@ -154,6 +154,23 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         self.assertIn(b"40" , response.data)
         self.assertIn(b"25" , response.data)
 
+    def test_barcode_uses_the_available_sticker_space(self):
+        response = self.client.get(
+            f"/purchases/invoices/{self.invoice_id}/print-barcodes"
+        )
+        rendered = response.get_data(as_text=True)
+        stylesheet_response = self.client.get(
+            "/static/css/modules/purchases/print_barcodes.css"
+        )
+        stylesheet = stylesheet_response.get_data(as_text=True)
+        stylesheet_response.close()
+
+        self.assertIn('data-width="38" data-height="25"', rendered)
+        self.assertIn('data-width="40" data-height="25"', rendered)
+        self.assertNotIn('<img class="print-logo"', rendered)
+        self.assertIn(".barcode-svg { display: block; width: 100%; height: 100%;", stylesheet)
+        self.assertIn("grid-template-rows: auto minmax(0, 1fr) auto", stylesheet)
+
     def test_order_prints_one_label_for_each_ordered_piece(self):
         response = self.client.get(
             f"/purchases/orders/{self.order_id}/print-barcodes"
