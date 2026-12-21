@@ -32,8 +32,9 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         db.create_all()
 
         permission = Permission(code="purchases.view", name="View purchases", is_active=True)
+        products_permission = Permission(code="products.view", name="View products", is_active=True)
         role = Role(code="purchase-viewer", name="Purchase viewer", is_active=True)
-        role.permissions.append(permission)
+        role.permissions.extend([permission, products_permission])
         user = User(username="barcode-viewer", full_name="Barcode Viewer", is_active=True)
         user.set_password("test-password")
         user.roles.append(role)
@@ -67,6 +68,13 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
                 is_base_unit=True,
                 is_purchase_unit=False,
                 is_sale_unit=True,
+            ),
+            ProductBarcode(
+                product_id=product.id,
+                unit_id=piece.id,
+                barcode="1234567890128",
+                is_primary=True,
+                is_active=True,
             ),
             ProductUnit(
                 product_id=product.id,
@@ -126,6 +134,7 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         self.order_id = order.id
         self.product_id = product.id
         self.piece_unit_id = piece.id
+        self.barcode_id = ProductBarcode.query.filter_by(product_id=product.id).one().id
         self.client = self.app.test_client()
         response = self.client.post(
             "/login",
@@ -150,8 +159,8 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
             unit_id=self.piece_unit_id,
         ).one()
         self.assertEqual(response.data.count(barcode.barcode.encode()), 100)
+        self.assertIn(b"50" , response.data)
         self.assertIn(b"38" , response.data)
-        self.assertIn(b"40" , response.data)
         self.assertIn(b"25" , response.data)
 
     def test_barcode_uses_the_available_sticker_space(self):
@@ -167,12 +176,24 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
 
         self.assertIn('data-width="50" data-height="25" data-size-name="كبير">مقاس كبير — 50 × 25 مم', rendered)
         self.assertIn('data-width="38" data-height="25" data-size-name="صغير">مقاس صغير — 38 × 25 مم', rendered)
-        self.assertIn("--sticker-width: 50mm; --sticker-height: 25mm", stylesheet)
-        self.assertIn("box-sizing: border-box; width: var(--sticker-width); height: var(--sticker-height)", stylesheet)
-        self.assertIn("مقياس 100%", rendered)
+        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
+        self.assertNotIn("@page { size: A4", stylesheet)
+        self.assertIn("break-after: page", stylesheet)
+        self.assertIn("height: var(--sticker-height)", stylesheet)
+        self.assertIn("اختر 100%", rendered)
         self.assertNotIn('<img class="print-logo"', rendered)
-        self.assertIn(".barcode-svg { display: block; width: 100%; height: 100%;", stylesheet)
+        self.assertIn(".barcode-svg { display: block; width: 100%; height: 100%; min-height: 0; }", stylesheet)
         self.assertIn("grid-template-rows: auto minmax(0, 1fr) auto", stylesheet)
+
+    def test_individual_product_barcode_uses_same_size_selector_and_page(self):
+        response = self.client.get(f"/products/barcodes/{self.barcode_id}/print")
+
+        self.assertEqual(response.status_code, 200)
+        rendered = response.get_data(as_text=True)
+        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
+        self.assertIn('data-width="50" data-height="25"', rendered)
+        self.assertIn('data-width="38" data-height="25"', rendered)
+        self.assertIn("js/modules/purchases/print_barcodes.js", rendered)
 
     def test_order_prints_one_label_for_each_ordered_piece(self):
         response = self.client.get(
