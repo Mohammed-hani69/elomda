@@ -185,17 +185,17 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         script = script_response.get_data(as_text=True)
         script_response.close()
 
-        self.assertIn('data-sticker-width="50" data-sticker-height="25" data-barcode-width="46"', rendered)
-        self.assertIn('data-sticker-width="38" data-sticker-height="25" data-barcode-width="34"', rendered)
+        self.assertIn('data-sticker-width="50" data-sticker-height="25" data-barcode-width="42"', rendered)
+        self.assertIn('data-sticker-width="38" data-sticker-height="25" data-barcode-width="31"', rendered)
         self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
         self.assertNotIn("@page { size: A4", stylesheet)
         self.assertNotIn("@page", stylesheet)
         self.assertIn("break-after: page", stylesheet)
         self.assertIn("width: var(--barcode-width)", stylesheet)
         self.assertIn("height: var(--barcode-height)", stylesheet)
-        self.assertIn("اضبط وسيط Xprinter حسب المقاس المحدد", rendered)
+        self.assertIn("اختر الاتجاه أفقي (Landscape)", rendered)
         self.assertNotIn('<img class="print-logo"', rendered)
-        self.assertIn("--barcode-width: 46mm; --barcode-height: 16.283mm", stylesheet)
+        self.assertIn("--barcode-width: 42mm; --barcode-height: 14.867mm", stylesheet)
         self.assertIn("writing-mode: horizontal-tb", stylesheet)
         self.assertNotIn("transform:", stylesheet)
         self.assertIn("grid-template-rows: auto minmax(0, 1fr)", stylesheet)
@@ -209,7 +209,7 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         self.assertIn('setProperty("--sticker-width"', script)
         self.assertIn('setProperty("--sticker-height"', script)
         self.assertIn("barcodeWidth * 40 / 113", script)
-        for sticker_width, barcode_width in ((50, 46), (38, 34)):
+        for sticker_width, barcode_width in ((50, 42), (38, 31)):
             self.assertLessEqual(barcode_width + 3, sticker_width)
             barcode_height = barcode_width * 40 / 113
             content_height = 2.822 * 1.1 + barcode_height + 0.5 + 2.469 + 1.6
@@ -226,8 +226,8 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         stylesheet = stylesheet_response.get_data(as_text=True)
         stylesheet_response.close()
         self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
-        self.assertIn('data-sticker-width="50" data-sticker-height="25" data-barcode-width="46"', rendered)
-        self.assertIn('data-sticker-width="38" data-sticker-height="25" data-barcode-width="34"', rendered)
+        self.assertIn('data-sticker-width="50" data-sticker-height="25" data-barcode-width="42"', rendered)
+        self.assertIn('data-sticker-width="38" data-sticker-height="25" data-barcode-width="31"', rendered)
         self.assertIn("js/modules/purchases/print_barcodes.js", rendered)
         self.assertIn('viewBox="0 0 113 40"', rendered)
 

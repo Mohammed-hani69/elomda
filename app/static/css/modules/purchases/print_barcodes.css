@@ -1,4 +1,4 @@
-:root { --sticker-width: 50mm; --sticker-height: 25mm; --barcode-width: 46mm; --barcode-height: 16.283mm; }
+:root { --sticker-width: 50mm; --sticker-height: 25mm; --barcode-width: 42mm; --barcode-height: 14.867mm; }
 
 * { box-sizing: border-box; }
 html, body { min-width: 0; margin: 0; padding: 0; }
@@ -21,10 +21,10 @@ body { font-family: Arial, sans-serif; }
 .barcode-page-heading span { color: #716C80; font-size: 9pt; }
 .barcode-labels { display: grid; grid-template-columns: repeat(auto-fit, var(--sticker-width)); justify-content: center; align-content: start; gap: 3mm; }
 .barcode-labels .print-label { box-sizing: border-box; width: var(--sticker-width); height: var(--sticker-height); min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: stretch; align-content: stretch; gap: .4mm; padding: .8mm 1.5mm; border: 1px dashed rgba(109, 40, 217, .45); border-radius: 2mm; background: #fff; overflow: hidden; break-inside: avoid; page-break-inside: avoid; direction: ltr; writing-mode: horizontal-tb; }
-.barcode-labels .print-label strong { min-width: 0; max-width: 100%; overflow: hidden; color: #252033; direction: rtl; text-align: center; font-size: 8pt; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.barcode-labels .print-label strong { min-width: 0; max-width: 100%; overflow: hidden; color: #252033; direction: rtl; text-align: center; font-size: 7pt; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
 .barcode-content { width: 100%; min-height: 0; display: grid; grid-template-rows: auto auto; justify-items: center; align-content: center; gap: .5mm; overflow: hidden; direction: ltr; }
 .barcode-svg { display: block; width: var(--barcode-width); max-width: 100%; height: var(--barcode-height); justify-self: center; align-self: center; min-height: 0; direction: ltr; }
-.barcode-labels .print-label code { display: block; margin: 0; color: #252033; direction: ltr; unicode-bidi: isolate; font-size: 7pt; line-height: 1; letter-spacing: .5px; }
+.barcode-labels .print-label code { display: block; margin: 0; color: #252033; direction: ltr; unicode-bidi: isolate; font-size: 6pt; line-height: 1; letter-spacing: .5px; }
 .barcode-empty { max-width: 190mm; margin: 20mm auto; padding: 12mm; border: 1px solid rgba(109, 40, 217, .14); border-radius: 3mm; color: #716C80; text-align: center; }
 
 @media (max-width: 700px) {
