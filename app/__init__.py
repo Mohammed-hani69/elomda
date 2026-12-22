@@ -4,6 +4,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from flask import Flask, request, session
+from sqlalchemy.engine import make_url
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import db, migrate
@@ -17,6 +18,16 @@ def create_app(config_object=None):
         app.config.from_object("app.config.Config")
     else:
         app.config.from_object(config_object)
+
+    database_url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    database_path = database_url.database
+    if (
+        database_url.get_backend_name() == "sqlite"
+        and database_path
+        and database_path != ":memory:"
+        and not database_path.startswith("file:")
+    ):
+        os.makedirs(os.path.dirname(database_path), exist_ok=True)
 
     app.wsgi_app = ProxyFix(
         app.wsgi_app,

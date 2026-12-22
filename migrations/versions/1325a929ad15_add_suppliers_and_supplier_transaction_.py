@@ -82,7 +82,7 @@ def upgrade():
         op.execute(
             sa.text("""
                 INSERT INTO permissions (code, name, module, is_active, created_at, updated_at)
-                SELECT :code, :name, :module, 1, :now, :now
+                SELECT :code, :name, :module, TRUE, :now, :now
                 WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE code = :code)
             """).bindparams(code=code, name=name, module=module, now=now)
         )

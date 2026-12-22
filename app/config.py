@@ -1,15 +1,38 @@
 import os
 
+from sqlalchemy.engine import make_url
+
 
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+
+
+def normalize_database_url(database_url):
+    if database_url.startswith("postgres://"):
+        return database_url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if database_url.startswith("postgresql://"):
+        return database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    if not database_url.startswith("sqlite:"):
+        return database_url
+
+    url = make_url(database_url)
+    database_path = url.database
+    if (
+        database_path
+        and database_path != ":memory:"
+        and not database_path.startswith("file:")
+        and not os.path.isabs(database_path)
+    ):
+        database_path = os.path.abspath(os.path.join(BASE_DIR, database_path))
+        url = url.set(database=database_path)
+        return url.render_as_string(hide_password=False)
+
+    return database_url
 
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "change-this-in-production")
     database_url = os.environ.get("DATABASE_URL", "sqlite:///" + os.path.join(BASE_DIR, "instance", "elomda.db"))
-    if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql://", 1)
-    SQLALCHEMY_DATABASE_URI = database_url
+    SQLALCHEMY_DATABASE_URI = normalize_database_url(database_url)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,

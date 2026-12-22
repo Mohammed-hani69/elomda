@@ -206,14 +206,15 @@ def upgrade():
     ):
         op.execute(sa.text("""
             INSERT INTO permissions (code, name, module, is_active, created_at, updated_at)
-            SELECT :code, :name, :module, 1, :now, :now
+            SELECT :code, :name, :module, :is_active, :now, :now
             WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE code = :code)
-        """), {
-            'code': code,
-            'name': name,
-            'module': module,
-            'now': now,
-        })
+        """).bindparams(
+            code=code,
+            name=name,
+            module=module,
+            is_active=True,
+            now=now,
+        ))
     # ### end Alembic commands ###
 
 
