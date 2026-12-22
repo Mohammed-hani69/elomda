@@ -3,7 +3,6 @@
 * { box-sizing: border-box; }
 html, body { min-width: 0; margin: 0; padding: 0; }
 body { font-family: Arial, sans-serif; }
-@page { size: 50mm 25mm; margin: 0; }
 .barcode-print-actions { display: flex; justify-content: center; gap: 10px; margin: 16px auto; }
 .barcode-print-actions a, .barcode-print-actions button { padding: 9px 16px; border: 1px solid rgba(109, 40, 217, .2); border-radius: 8px; color: #6D28D9; background: #fff; font: inherit; text-decoration: none; cursor: pointer; }
 .barcode-print-actions button { border-color: #6D28D9; color: #fff; background: #6D28D9; }
@@ -32,9 +31,9 @@ body { font-family: Arial, sans-serif; }
     .barcode-labels { grid-template-columns: minmax(0, var(--sticker-width)); }
 }
 @media print {
-    html, body { width: var(--sticker-width); height: var(--sticker-height); min-width: 0; margin: 0 !important; padding: 0 !important; overflow: hidden; writing-mode: horizontal-tb; }
+    html, body { width: var(--sticker-width); min-width: 0; margin: 0 !important; padding: 0 !important; overflow: visible; writing-mode: horizontal-tb; }
     .barcode-print-actions, .barcode-size-controls, .barcode-page-heading { display: none !important; }
-    .barcode-labels { display: block; width: var(--sticker-width); margin: 0; padding: 0; }
+    .barcode-labels { display: block; width: var(--sticker-width); margin: 0; padding: 0; overflow: visible; }
     .barcode-labels .print-label {
         width: var(--sticker-width);
         height: var(--sticker-height);
