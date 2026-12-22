@@ -50,7 +50,8 @@
                                         data-available-quantity="{{ available_quantities.get(product.id, 0) }}"
                                         data-available-display="{{ available_quantities.get(product.id, 0)|number }}"
                                         data-print-one-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='one') }}"
-                                        data-print-available-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='available') }}">طباعة الباركود</button>
+                                        data-print-available-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='available') }}"
+                                        data-print-custom-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='custom') }}">طباعة الباركود</button>
                             </td>
                         </tr>
                         {% else %}<tr><td colspan="12"><div class="empty-state">لا توجد منتجات</div></td></tr>{% endfor %}
@@ -68,6 +69,11 @@
                 <div class="product-barcode-dialog-actions">
                     <a class="primary-button" id="print-available-barcodes" target="_blank" rel="noopener">طباعة الكمية المتاحة كاملة</a>
                     <a class="secondary-button" id="print-one-barcode" target="_blank" rel="noopener">طباعة باركود واحد</a>
+                    <div class="product-barcode-custom-count">
+                        <label for="custom-barcode-count">عدد الملصقات</label>
+                        <input id="custom-barcode-count" type="number" min="1" step="1" value="1" inputmode="numeric">
+                        <a class="secondary-button" id="print-custom-barcodes" target="_blank" rel="noopener">طباعة العدد المحدد</a>
+                    </div>
                     <button class="secondary-button product-barcode-dialog-cancel" type="button">إلغاء</button>
                 </div>
             </dialog>

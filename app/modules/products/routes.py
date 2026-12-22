@@ -194,6 +194,19 @@ def print_product_barcodes(product_id):
             flash("الكمية المتاحة كسرية ولا يمكن تحويلها إلى عدد ملصقات صحيح", "error")
             return redirect(url_for("products.index"))
         quantity = int(available_quantity)
+    elif quantity_mode == "custom":
+        try:
+            quantity = int(request.args.get("count", ""))
+        except ValueError:
+            abort(400, description="عدد الملصقات يجب أن يكون عددًا صحيحًا")
+        if quantity < 1:
+            abort(400, description="عدد الملصقات يجب أن يكون أكبر من صفر")
+        available_quantity = product_available_quantities([product]).get(
+            product.id,
+            Decimal("0"),
+        )
+        if quantity > available_quantity:
+            abort(400, description="عدد الملصقات لا يمكن أن يتجاوز الكمية المتاحة")
     else:
         abort(400, description="نوع كمية الطباعة غير صالح")
 

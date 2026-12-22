@@ -16,6 +16,9 @@
 .product-barcode-dialog-close { width: 32px; height: 32px; border: 0; border-radius: 7px; color: var(--text-secondary); background: var(--surface-muted, #F1F3F6); font-size: 22px; cursor: pointer; }
 .product-barcode-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .product-barcode-dialog-actions .disabled { pointer-events: none; opacity: .5; }
+.product-barcode-custom-count { flex-basis: 100%; display: grid; grid-template-columns: auto minmax(80px, 110px) auto; align-items: center; gap: 8px; padding-top: 8px; }
+.product-barcode-custom-count label { color: var(--text-secondary); font-size: 13px; }
+.product-barcode-custom-count input { width: 100%; min-width: 0; height: var(--control-height-compact); padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; }
 .code-tag { direction: ltr; }
 
 .product-detail-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .7fr); gap: 16px; }

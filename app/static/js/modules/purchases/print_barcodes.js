@@ -1,30 +1,42 @@
 (() => {
     const stickerOptions = [...document.querySelectorAll(".barcode-size-option")];
     const selectedStickerSize = document.getElementById("selected-sticker-size");
-    const defaultBarcodeWidth = 50;
+    const pageSizeStyle = document.getElementById("sticker-page-size");
+    const defaultStickerWidth = 50;
     const storageKey = "purchaseBarcodeWidth";
     let savedStickerSize = null;
 
     try {
         savedStickerSize = JSON.parse(localStorage.getItem(storageKey) || "null");
     } catch (error) {
-        localStorage.removeItem(storageKey);
+        savedStickerSize = null;
     }
 
     const applyStickerSize = (option) => {
-        const width = Number(option.dataset.barcodeWidth);
+        const stickerWidth = Number(option.dataset.stickerWidth);
+        const stickerHeight = 25;
+        const barcodeWidth = Number(option.dataset.barcodeWidth);
+        const barcodeHeight = barcodeWidth * 40 / 113;
         const name = option.dataset.sizeName;
 
-        document.documentElement.style.setProperty("--barcode-width", `${width}mm`);
+        document.documentElement.style.setProperty("--sticker-width", `${stickerWidth}mm`);
+        document.documentElement.style.setProperty("--sticker-height", `${stickerHeight}mm`);
+        document.documentElement.style.setProperty("--barcode-width", `${barcodeWidth}mm`);
+        document.documentElement.style.setProperty("--barcode-height", `${barcodeHeight}mm`);
+        pageSizeStyle.textContent = `@page { size: ${stickerWidth}mm ${stickerHeight}mm; margin: 0; }`;
         if (selectedStickerSize) {
-            selectedStickerSize.textContent = `حجم الرسم المحدد: ${name} — ${width} مم`;
+            selectedStickerSize.textContent = `المقاس المحدد: ${name} — ${stickerWidth} × ${stickerHeight} مم`;
         }
         stickerOptions.forEach((button) => {
             const active = button === option;
             button.classList.toggle("active", active);
             button.setAttribute("aria-pressed", String(active));
         });
-        localStorage.setItem(storageKey, JSON.stringify({ width, name }));
+        try {
+            localStorage.setItem(storageKey, JSON.stringify({ width: stickerWidth, name }));
+        } catch (error) {
+            // Printing still works when browser storage is unavailable.
+        }
     };
 
     stickerOptions.forEach((option) => {
@@ -33,11 +45,11 @@
 
     const savedOption = savedStickerSize
         ? stickerOptions.find((option) =>
-            Number(option.dataset.barcodeWidth) === savedStickerSize.width
+            Number(option.dataset.stickerWidth) === savedStickerSize.width
         )
         : null;
     const defaultOption = stickerOptions.find((option) =>
-        Number(option.dataset.barcodeWidth) === defaultBarcodeWidth
+        Number(option.dataset.stickerWidth) === defaultStickerWidth
     );
     if (stickerOptions.length) {
         applyStickerSize(savedOption || defaultOption || stickerOptions[0]);
