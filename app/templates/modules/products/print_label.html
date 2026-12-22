@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ملصق {{ barcode.product.name }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/purchases/print_barcodes.css') }}">
-    <style id="sticker-page-size">@page { size: 50mm 25mm; margin: 0; }</style>
 </head>
 <body>
     <div class="barcode-print-actions">
@@ -13,24 +12,28 @@
         <button type="button" onclick="window.print()">طباعة الباركود</button>
     </div>
     <section class="barcode-size-controls" aria-label="اختيار مقاس الباركود">
-        <span class="barcode-size-label">مقاس الباركود</span>
+        <span class="barcode-size-label">حجم رسم الباركود</span>
         <div class="barcode-size-options" role="group" aria-label="مقاسات الباركود">
-            <button class="barcode-size-option" type="button" data-width="50" data-height="25" data-size-name="كبير">مقاس كبير — 50 × 25 مم</button>
-            <button class="barcode-size-option" type="button" data-width="38" data-height="25" data-size-name="صغير">مقاس صغير — 38 × 25 مم</button>
+            <button class="barcode-size-option" type="button" data-barcode-width="50" data-size-name="كبير">كبير — عرض الرسم 50 مم</button>
+            <button class="barcode-size-option" type="button" data-barcode-width="38" data-size-name="صغير">صغير — عرض الرسم 38 مم</button>
         </div>
-        <strong id="selected-sticker-size" class="selected-sticker-size">المقاس المحدد: كبير</strong>
-        <small class="barcode-print-help">من خصائص Xprinter اختر مقاس وسيط مطابقًا؛ وفي نافذة الطباعة اختر 100% وألغِ الملاءمة والهوامش والرؤوس والتذييلات.</small>
+        <strong id="selected-sticker-size" class="selected-sticker-size">حجم الرسم المحدد: كبير — 50 مم</strong>
+        <small class="barcode-print-help">حجم الملصق ثابت 50 × 25 مم بالاتجاه الأفقي. اضبط وسيط Xprinter على عرض 50 مم وارتفاع 25 مم، واختر 100% دون تدوير أو ملاءمة أو هوامش.</small>
     </section>
     <main class="barcode-labels">
+        {% for copy in range(quantity) %}
         <article class="print-label">
             <strong>{{ barcode.product.name }}</strong>
-            <svg class="barcode-svg" viewBox="0 0 95 40" role="img" aria-label="باركود {{ barcode.barcode }}" shape-rendering="crispEdges">
-                {% for bit in bars %}
-                {% if bit == '1' %}<rect x="{{ loop.index0 }}" y="0" width="1" height="40" fill="#111"></rect>{% endif %}
-                {% endfor %}
-            </svg>
-            <code>{{ barcode.barcode }}</code>
+            <div class="barcode-content">
+                <svg class="barcode-svg" viewBox="0 0 113 40" role="img" aria-label="باركود {{ barcode.barcode }}" shape-rendering="crispEdges">
+                    {% for bit in bars %}
+                    {% if bit == '1' %}<rect x="{{ loop.index0 + 11 }}" y="0" width="1" height="40" fill="#111"></rect>{% endif %}
+                    {% endfor %}
+                </svg>
+                <code>{{ barcode.barcode }}</code>
+            </div>
         </article>
+        {% endfor %}
     </main>
     <script src="{{ url_for('static', filename='js/modules/purchases/print_barcodes.js') }}"></script>
 </body>

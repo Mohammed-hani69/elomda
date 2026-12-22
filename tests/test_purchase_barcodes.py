@@ -4,6 +4,7 @@ from decimal import Decimal
 from app import create_app
 from app.extensions import db
 from app.modules.branches.models import Branch, Warehouse
+from app.modules.inventory.models import StockBalance
 from app.modules.products.models import Product, ProductBarcode, ProductUnit
 from app.modules.purchases.models import (
     PurchaseInvoice,
@@ -83,6 +84,11 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
                 is_base_unit=False,
                 is_purchase_unit=True,
                 is_sale_unit=False,
+            ),
+            StockBalance(
+                product_id=product.id,
+                warehouse_id=warehouse.id,
+                available_quantity=Decimal("12"),
             ),
         ])
         invoice = PurchaseInvoice(
@@ -173,27 +179,80 @@ class PurchaseBarcodePrintTests(unittest.TestCase):
         )
         stylesheet = stylesheet_response.get_data(as_text=True)
         stylesheet_response.close()
+        script_response = self.client.get(
+            "/static/js/modules/purchases/print_barcodes.js"
+        )
+        script = script_response.get_data(as_text=True)
+        script_response.close()
 
-        self.assertIn('data-width="50" data-height="25" data-size-name="كبير">مقاس كبير — 50 × 25 مم', rendered)
-        self.assertIn('data-width="38" data-height="25" data-size-name="صغير">مقاس صغير — 38 × 25 مم', rendered)
-        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
+        self.assertIn('data-barcode-width="50" data-size-name="كبير">كبير — عرض الرسم 50 مم', rendered)
+        self.assertIn('data-barcode-width="38" data-size-name="صغير">صغير — عرض الرسم 38 مم', rendered)
         self.assertNotIn("@page { size: A4", stylesheet)
+        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", stylesheet)
         self.assertIn("break-after: page", stylesheet)
-        self.assertIn("height: var(--sticker-height)", stylesheet)
-        self.assertIn("اختر 100%", rendered)
+        self.assertIn("width: var(--barcode-width)", stylesheet)
+        self.assertIn("width: 50mm;", stylesheet)
+        self.assertIn("height: 25mm;", stylesheet)
+        self.assertIn("حجم الملصق ثابت 50 × 25 مم بالاتجاه الأفقي", rendered)
         self.assertNotIn('<img class="print-logo"', rendered)
-        self.assertIn(".barcode-svg { display: block; width: 100%; height: 100%; min-height: 0; }", stylesheet)
-        self.assertIn("grid-template-rows: auto minmax(0, 1fr) auto", stylesheet)
+        self.assertIn("height: 16.7mm; justify-self: center", stylesheet)
+        self.assertIn("writing-mode: horizontal-tb", stylesheet)
+        self.assertNotIn("transform:", stylesheet)
+        self.assertIn("grid-template-rows: auto minmax(0, 1fr)", stylesheet)
+        self.assertIn("gap: .5mm", stylesheet)
+        self.assertIn('setProperty("--barcode-width"', script)
+        self.assertNotIn('setProperty("--sticker-width"', script)
+        self.assertNotIn('setProperty("--sticker-height"', script)
 
     def test_individual_product_barcode_uses_same_size_selector_and_page(self):
         response = self.client.get(f"/products/barcodes/{self.barcode_id}/print")
 
         self.assertEqual(response.status_code, 200)
         rendered = response.get_data(as_text=True)
-        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", rendered)
-        self.assertIn('data-width="50" data-height="25"', rendered)
-        self.assertIn('data-width="38" data-height="25"', rendered)
+        stylesheet_response = self.client.get(
+            "/static/css/modules/purchases/print_barcodes.css"
+        )
+        stylesheet = stylesheet_response.get_data(as_text=True)
+        stylesheet_response.close()
+        self.assertIn("@page { size: 50mm 25mm; margin: 0; }", stylesheet)
+        self.assertIn('data-barcode-width="50"', rendered)
+        self.assertIn('data-barcode-width="38"', rendered)
         self.assertIn("js/modules/purchases/print_barcodes.js", rendered)
+        self.assertIn('viewBox="0 0 113 40"', rendered)
+
+    def test_product_list_prints_one_or_all_available_base_unit_labels(self):
+        one_response = self.client.get(
+            f"/products/{self.product_id}/print-barcodes?quantity=one"
+        )
+        all_response = self.client.get(
+            f"/products/{self.product_id}/print-barcodes?quantity=available"
+        )
+
+        self.assertEqual(one_response.status_code, 200)
+        self.assertEqual(one_response.data.count(b'class="print-label"'), 1)
+        self.assertEqual(all_response.status_code, 200)
+        self.assertEqual(all_response.data.count(b'class="print-label"'), 12)
+
+    def test_product_list_shows_barcode_actions_and_quantity_choice(self):
+        response = self.client.get("/products")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("طباعة الباركود".encode(), response.data)
+        self.assertIn("طباعة الكمية المتاحة كاملة".encode(), response.data)
+        self.assertIn("طباعة باركود واحد".encode(), response.data)
+        self.assertIn(b'data-available-quantity=', response.data)
+
+    def test_fractional_available_quantity_cannot_be_printed_as_all_labels(self):
+        stock = StockBalance.query.filter_by(product_id=self.product_id).one()
+        stock.available_quantity = Decimal("12.5")
+        db.session.commit()
+
+        response = self.client.get(
+            f"/products/{self.product_id}/print-barcodes?quantity=available"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/products")
 
     def test_order_prints_one_label_for_each_ordered_piece(self):
         response = self.client.get(

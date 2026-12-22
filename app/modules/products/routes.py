@@ -1,10 +1,12 @@
+from decimal import Decimal
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func
 
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
 from app.modules.inventory.models import StockBalance
-from app.modules.products.barcode_service import bars_for_text
+from app.modules.products.barcode_service import bars_for_text, ensure_product_barcode
 from app.modules.products.models import Product, ProductBarcode
 from app.modules.products.services import ProductService
 from app.modules.purchases.models import PurchaseInvoiceItem, PurchaseOrderItem
@@ -162,4 +164,46 @@ def print_barcode(barcode_id):
     barcode = db.session.get(ProductBarcode, barcode_id)
     if barcode is None:
         abort(404)
-    return render_template("modules/products/print_label.html", barcode=barcode, bars=bars_for_text(barcode.barcode))
+    return render_template(
+        "modules/products/print_label.html",
+        barcode=barcode,
+        bars=bars_for_text(barcode.barcode),
+        quantity=1,
+    )
+
+
+@products_bp.route("/<int:product_id>/print-barcodes")
+@permission_required("products.view")
+def print_product_barcodes(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        abort(404)
+
+    quantity_mode = request.args.get("quantity", "one")
+    if quantity_mode == "one":
+        quantity = 1
+    elif quantity_mode == "available":
+        available_quantity = product_available_quantities([product]).get(
+            product.id,
+            Decimal("0"),
+        )
+        if available_quantity <= 0:
+            flash("لا توجد كمية متاحة لطباعة ملصقات المنتج", "error")
+            return redirect(url_for("products.index"))
+        if available_quantity != available_quantity.to_integral_value():
+            flash("الكمية المتاحة كسرية ولا يمكن تحويلها إلى عدد ملصقات صحيح", "error")
+            return redirect(url_for("products.index"))
+        quantity = int(available_quantity)
+    else:
+        abort(400, description="نوع كمية الطباعة غير صالح")
+
+    barcode, changed = ensure_product_barcode(product, product.base_unit_id)
+    if changed:
+        db.session.commit()
+
+    return render_template(
+        "modules/products/print_label.html",
+        barcode=barcode,
+        bars=bars_for_text(barcode.barcode),
+        quantity=quantity,
+    )

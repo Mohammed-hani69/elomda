@@ -1,8 +1,9 @@
-:root { --sticker-width: 50mm; --sticker-height: 25mm; }
+:root { --sticker-width: 50mm; --sticker-height: 25mm; --barcode-width: 50mm; }
 
 * { box-sizing: border-box; }
 html, body { min-width: 0; margin: 0; padding: 0; }
 body { font-family: Arial, sans-serif; }
+@page { size: 50mm 25mm; margin: 0; }
 .barcode-print-actions { display: flex; justify-content: center; gap: 10px; margin: 16px auto; }
 .barcode-print-actions a, .barcode-print-actions button { padding: 9px 16px; border: 1px solid rgba(109, 40, 217, .2); border-radius: 8px; color: #6D28D9; background: #fff; font: inherit; text-decoration: none; cursor: pointer; }
 .barcode-print-actions button { border-color: #6D28D9; color: #fff; background: #6D28D9; }
@@ -20,26 +21,29 @@ body { font-family: Arial, sans-serif; }
 .barcode-page-heading strong { color: #6D28D9; font-size: 13pt; }
 .barcode-page-heading span { color: #716C80; font-size: 9pt; }
 .barcode-labels { display: grid; grid-template-columns: repeat(auto-fit, var(--sticker-width)); justify-content: center; align-content: start; gap: 3mm; }
-.barcode-labels .print-label { box-sizing: border-box; width: var(--sticker-width); height: var(--sticker-height); min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: stretch; align-content: stretch; gap: 1mm; padding: 1.5mm; border: 1px dashed rgba(109, 40, 217, .45); border-radius: 2mm; background: #fff; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
-.barcode-labels .print-label strong { min-width: 0; max-width: 100%; overflow: hidden; color: #252033; font-size: 8pt; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.barcode-svg { display: block; width: 100%; height: 100%; min-height: 0; }
-.barcode-labels .print-label code { color: #252033; font-size: 7pt; line-height: 1; letter-spacing: .5px; }
+.barcode-labels .print-label { box-sizing: border-box; width: var(--sticker-width); height: var(--sticker-height); min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: stretch; align-content: stretch; gap: .4mm; padding: 1mm 0; border: 1px dashed rgba(109, 40, 217, .45); border-radius: 2mm; background: #fff; overflow: hidden; break-inside: avoid; page-break-inside: avoid; direction: ltr; writing-mode: horizontal-tb; }
+.barcode-labels .print-label strong { min-width: 0; max-width: 100%; overflow: hidden; color: #252033; direction: rtl; text-align: center; font-size: 8pt; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.barcode-content { width: 100%; min-height: 0; display: grid; justify-items: center; align-content: center; gap: .5mm; direction: ltr; }
+.barcode-svg { display: block; width: var(--barcode-width); max-width: 100%; height: 16.7mm; justify-self: center; align-self: center; min-height: 0; direction: ltr; }
+.barcode-labels .print-label code { display: block; margin: 0; color: #252033; direction: ltr; unicode-bidi: isolate; font-size: 7pt; line-height: 1; letter-spacing: .5px; }
 .barcode-empty { max-width: 190mm; margin: 20mm auto; padding: 12mm; border: 1px solid rgba(109, 40, 217, .14); border-radius: 3mm; color: #716C80; text-align: center; }
 
 @media (max-width: 700px) {
     .barcode-labels { grid-template-columns: minmax(0, var(--sticker-width)); }
 }
 @media print {
-    html, body { width: var(--sticker-width); min-width: 0; margin: 0 !important; padding: 0 !important; }
+    html, body { width: 50mm; height: 25mm; min-width: 0; margin: 0 !important; padding: 0 !important; writing-mode: horizontal-tb; }
     .barcode-print-actions, .barcode-size-controls, .barcode-page-heading { display: none !important; }
-    .barcode-labels { display: block; width: var(--sticker-width); margin: 0; padding: 0; }
+    .barcode-labels { display: block; width: 50mm; margin: 0; padding: 0; }
     .barcode-labels .print-label {
-        width: var(--sticker-width);
-        height: var(--sticker-height);
+        width: 50mm;
+        height: 25mm;
         min-height: 0;
         margin: 0;
         border: 0;
         border-radius: 0;
+        writing-mode: horizontal-tb;
+        direction: ltr;
         break-inside: avoid;
         page-break-inside: avoid;
         break-after: page;

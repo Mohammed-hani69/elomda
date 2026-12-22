@@ -42,13 +42,35 @@
                             <td>{{ product.minimum_stock|number }}</td>
                             <td>{{ product.barcodes|map(attribute='barcode')|join('، ') or '-' }}</td>
                             <td><span class="status {{ 'active' if product.is_active else 'inactive' }}">{{ 'نشط' if product.is_active else 'معطل' }}</span></td>
-                            <td class="row-actions"><a class="table-action" href="{{ url_for('products.detail', product_id=product.id) }}">عرض</a>{% if current_user and 'products.edit' in current_user.permissions %}<a class="table-action" href="{{ url_for('products.edit', product_id=product.id) }}">تعديل</a>{% endif %}</td>
+                            <td class="row-actions">
+                                <a class="table-action" href="{{ url_for('products.detail', product_id=product.id) }}">عرض</a>
+                                {% if current_user and 'products.edit' in current_user.permissions %}<a class="table-action" href="{{ url_for('products.edit', product_id=product.id) }}">تعديل</a>{% endif %}
+                                <button class="table-action product-barcode-print-button" type="button"
+                                        data-product-name="{{ product.name }}"
+                                        data-available-quantity="{{ available_quantities.get(product.id, 0) }}"
+                                        data-available-display="{{ available_quantities.get(product.id, 0)|number }}"
+                                        data-print-one-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='one') }}"
+                                        data-print-available-url="{{ url_for('products.print_product_barcodes', product_id=product.id, quantity='available') }}">طباعة الباركود</button>
+                            </td>
                         </tr>
                         {% else %}<tr><td colspan="12"><div class="empty-state">لا توجد منتجات</div></td></tr>{% endfor %}
                         </tbody>
                     </table>
                 </div>
             </section>
+            <dialog class="product-barcode-dialog" id="product-barcode-dialog" aria-labelledby="product-barcode-dialog-title">
+                <div class="product-barcode-dialog-header">
+                    <div><h2 id="product-barcode-dialog-title">طباعة باركود المنتج</h2><p id="product-barcode-dialog-product"></p></div>
+                    <button class="product-barcode-dialog-close" type="button" aria-label="إغلاق">×</button>
+                </div>
+                <p id="product-barcode-dialog-quantity" class="form-help"></p>
+                <p id="product-barcode-dialog-hint" class="form-help" hidden></p>
+                <div class="product-barcode-dialog-actions">
+                    <a class="primary-button" id="print-available-barcodes" target="_blank" rel="noopener">طباعة الكمية المتاحة كاملة</a>
+                    <a class="secondary-button" id="print-one-barcode" target="_blank" rel="noopener">طباعة باركود واحد</a>
+                    <button class="secondary-button product-barcode-dialog-cancel" type="button">إلغاء</button>
+                </div>
+            </dialog>
         </main>
     </div>
 </div>
