@@ -21,6 +21,9 @@
                     {% if current_user and 'sales.collect' in current_user.permissions and summary.balance > 0 %}
                     <a class="primary-button" href="{{ url_for('customers.create_payment', customer_id=customer.id) }}">تسجيل دفعة</a>
                     {% endif %}
+                    {% if current_user and 'sales.create' in current_user.permissions %}
+                    <a class="primary-button" href="{{ url_for('sales.create_quotation', customer_id=customer.id) }}">عرض سعر</a>
+                    {% endif %}
                     {% if current_user and 'customers.edit' in current_user.permissions %}
                     <a class="secondary-button" href="{{ url_for('customers.edit', customer_id=customer.id) }}">تعديل البيانات</a>
                     {% endif %}
@@ -52,6 +55,25 @@
                 {% endif %}
                 <div class="customer-hero-decoration" aria-hidden="true"></div>
             </section>
+
+            {% if customer.is_walk_in and registered_customers %}
+            <section class="panel walk-in-conversion-panel">
+                <div class="customer-section-heading">
+                    <span class="customer-section-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                    <div><h2>تحويل العميل العادي</h2><p>ربط الفواتير والعروض والحركات بعميل مسجل موجود</p></div>
+                </div>
+                <form class="walk-in-conversion-form" method="post" action="{{ url_for('customers.convert_walk_in', customer_id=customer.id) }}">
+                    <label for="registered-customer-id">اختر العميل المسجل</label>
+                    <select id="registered-customer-id" name="registered_customer_id" required>
+                        <option value="">اختر عميلًا مسجلًا</option>
+                        {% for registered in registered_customers %}<option value="{{ registered.id }}">{{ registered.name }}</option>{% endfor %}
+                    </select>
+                    <button class="primary-button" type="submit">تحويل وربط المستندات</button>
+                </form>
+            </section>
+            {% endif %}
 
             <section class="customer-summary-grid" aria-label="ملخص حساب العميل">
                 <article class="panel customer-stat customer-stat-balance">
@@ -87,6 +109,60 @@
                     <div class="customer-info-item"><span>حد الائتمان</span><strong>{{ customer.credit_limit|number }}</strong></div>
                     <div class="customer-info-item"><span>فترة السداد</span><strong>{{ customer.payment_days }} يوم</strong></div>
                     <div class="customer-info-item"><span>الرصيد الافتتاحي</span><strong>{{ customer.opening_balance|number }}</strong></div>
+                </div>
+            </section>
+
+            <section class="panel customer-transactions">
+                <div class="customer-section-heading customer-transactions-heading">
+                    <span class="customer-section-icon customer-ledger-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
+                    </span>
+                    <div><h2>عروض الأسعار</h2><p>العروض المسجلة لهذا العميل</p></div>
+                    {% if current_user and 'sales.create' in current_user.permissions %}
+                    <a class="customer-ledger-link" href="{{ url_for('sales.create_quotation', customer_id=customer.id) }}">إنشاء عرض سعر <span aria-hidden="true">←</span></a>
+                    {% endif %}
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>المرجع</th><th>التاريخ</th><th>الإجمالي</th><th>الحالة</th><th>الإجراء</th></tr></thead>
+                        <tbody>
+                            {% for quotation in quotations %}
+                            <tr>
+                                <td><strong>{{ quotation.reference }}</strong></td>
+                                <td>{{ quotation.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>{{ quotation.total_amount|number }}</td>
+                                <td>{{ {'draft':'عرض سعر','converted':'تم التحويل'}.get(quotation.status, quotation.status) }}</td>
+                                <td>
+                                    <div class="quotation-actions">
+                                        {% if current_user and 'sales.view' in current_user.permissions %}
+                                        <a class="quotation-action quotation-print-action" href="{{ url_for('sales.print_quotation', quotation_id=quotation.id) }}">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/><path d="M17 11h.01"/></svg>
+                                            طباعة عرض السعر
+                                        </a>
+                                        {% endif %}
+                                        {% if quotation.status == 'draft' and current_user and 'sales.create' in current_user.permissions %}
+                                        <a class="quotation-action quotation-edit-action" href="{{ url_for('sales.create_quotation', quotation_id=quotation.id, customer_id=customer.id) }}">تعديل</a>
+                                        <form method="post" action="{{ url_for('sales.delete_quotation', quotation_id=quotation.id) }}" onsubmit="return confirm('هل تريد حذف عرض السعر؟');">
+                                            <button class="quotation-action quotation-delete-action" type="submit">حذف</button>
+                                        </form>
+                                        {% endif %}
+                                        {% if quotation.status != 'converted' and current_user and 'sales.create' in current_user.permissions %}
+                                        <form method="post" action="{{ url_for('sales.quotation_to_order', quotation_id=quotation.id) }}">
+                                            <button class="quotation-action quotation-convert-action" type="submit">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg>
+                                                تحويل لأمر بيع
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                        {% if not current_user or ('sales.view' not in current_user.permissions and (quotation.status == 'converted' or 'sales.create' not in current_user.permissions)) %}—{% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5"><div class="empty-state">لا توجد عروض أسعار لهذا العميل</div></td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </section>
 

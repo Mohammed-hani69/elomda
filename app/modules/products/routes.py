@@ -17,7 +17,7 @@ products_bp = Blueprint("products", __name__, url_prefix="/products")
 @products_bp.route("", methods=["GET"])
 @permission_required("products.view")
 def index():
-    query = Product.query
+    query = Product.query.filter(Product.is_published.is_(True))
     search = request.args.get("q", "").strip()
 
     if search:
@@ -33,11 +33,13 @@ def index():
     products = query.order_by(Product.name.asc()).all()
     purchase_data = product_purchase_data(products)
     available_quantities = product_available_quantities(products)
+    warehouse_quantities = product_warehouse_quantities(products)
     return render_template(
         "modules/products/index.html",
         products=products,
         purchase_data=purchase_data,
         available_quantities=available_quantities,
+        warehouse_quantities=warehouse_quantities,
         search=search,
     )
 
@@ -56,6 +58,27 @@ def product_available_quantities(products):
             StockBalance.product_id.in_(product_ids)
         ).group_by(StockBalance.product_id).all()
     }
+
+
+def product_warehouse_quantities(products):
+    product_ids = [product.id for product in products]
+    if not product_ids:
+        return {}
+
+    warehouses = {}
+    for balance in StockBalance.query.filter(
+        StockBalance.product_id.in_(product_ids)
+    ).order_by(StockBalance.warehouse_id.asc()).all():
+        product_id = balance.product_id
+        warehouse_id = balance.warehouse_id
+        warehouse_name = balance.warehouse.name
+        quantity = balance.available_quantity or Decimal("0")
+        warehouses.setdefault(product_id, []).append({
+            "warehouse_id": warehouse_id,
+            "warehouse_name": warehouse_name,
+            "quantity": quantity,
+        })
+    return warehouses
 
 
 def product_purchase_data(products):
@@ -119,7 +142,13 @@ def detail(product_id):
     if product is None:
         abort(404)
     purchase_data = product_purchase_data([product])[product.id]
-    return render_template("modules/products/detail.html", product=product, purchase_data=purchase_data)
+    warehouse_quantities = product_warehouse_quantities([product]).get(product.id, [])
+    return render_template(
+        "modules/products/detail.html",
+        product=product,
+        purchase_data=purchase_data,
+        warehouse_quantities=warehouse_quantities,
+    )
 
 
 @products_bp.route("/<int:product_id>/edit", methods=["GET", "POST"])

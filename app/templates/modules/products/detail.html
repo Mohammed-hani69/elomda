@@ -16,7 +16,7 @@
         <main class="dashboard-main">
             <div class="page-heading">
                 <div><p class="page-eyebrow">تفاصيل المنتج</p><h1>{{ product.name }}</h1></div>
-                <div class="page-actions">{% if current_user and 'products.edit' in current_user.permissions %}<a class="secondary-button" href="{{ url_for('products.edit', product_id=product.id) }}">تعديل</a>{% endif %}<a class="secondary-button" href="{{ url_for('products.index') }}">العودة للقائمة</a></div>
+                <div class="page-actions"><a class="secondary-button" href="{{ url_for('products.index') }}">العودة للقائمة</a></div>
             </div>
 
             {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
@@ -33,6 +33,7 @@
                     <div><dt>آخر تكلفة شراء</dt><dd>{{ purchase_data.unit_cost|number }}</dd></div>
                     <div><dt>سعر البيع</dt><dd>{{ product.sale_price|number }}</dd></div>
                     <div><dt>الحد الأدنى للمخزون</dt><dd>{{ product.minimum_stock|number }}</dd></div>
+                    <div><dt>المخازن والكميات</dt><dd>{% for warehouse in warehouse_quantities %}<div class="product-detail-warehouse"><span>{{ warehouse.warehouse_name }}</span><strong>{{ warehouse.quantity|number }}</strong></div>{% else %}-{% endfor %}</dd></div>
                     <div><dt>ملف الصورة</dt><dd>{{ product.image_filename or '-' }}</dd></div>
                     <div><dt>الحالة</dt><dd>{{ 'نشط' if product.is_active else 'معطل' }}</dd></div>
                     <div><dt>الوصف</dt><dd>{{ product.description or '-' }}</dd></div>

@@ -28,7 +28,7 @@
         </header>
 
         <section class="invoice-info">
-            <div><span>العميل</span><strong>{{ invoice.customer.name }}</strong></div>
+            <div><span>العميل</span><strong>{{ invoice.display_name }}</strong></div>
             <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
             <div><span>تاريخ الفاتورة</span><strong>{{ invoice.created_at.strftime('%Y-%m-%d') }}</strong></div>
             <div><span>تاريخ الاستحقاق</span><strong>{{ invoice.due_date.strftime('%Y-%m-%d') if invoice.due_date else '-' }}</strong></div>

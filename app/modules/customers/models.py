@@ -39,6 +39,8 @@ class Customer(db.Model):
     opening_balance = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     category_id = db.Column(db.Integer, db.ForeignKey("customer_categories.id", ondelete="SET NULL"), nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    is_walk_in = db.Column(db.Boolean, nullable=False, default=False)
+    normalized_name = db.Column(db.String(200), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

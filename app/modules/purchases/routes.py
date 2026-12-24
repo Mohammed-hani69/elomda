@@ -5,12 +5,15 @@ from uuid import uuid4
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import func
 
+from app.numbers import format_number
+from app.document_rules import DocumentRules
+from app.modules.accounting.services import AccountingError
 from app.extensions import db
 from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.branches.models import Warehouse
 from app.modules.products.barcode_service import bars_for_text, ensure_product_barcode
-from app.modules.products.models import Product, ProductUnit
+from app.modules.products.models import Product, ProductBarcode, ProductUnit
 from app.modules.purchases.models import (
     GoodsReceiving,
     GoodsReceivingLine,
@@ -35,10 +38,7 @@ purchases_bp = Blueprint("purchases", __name__, url_prefix="/purchases")
 
 
 def parse_decimal(value, default="0"):
-    try:
-        return Decimal(str(value or default))
-    except Exception:
-        return None
+    return DocumentRules.parse_decimal(value, default)
 
 
 def next_purchase_reference(model, prefix, record_id=None):
@@ -94,7 +94,7 @@ def purchase_unit(code, name):
     return unit
 
 
-def resolve_purchase_product(line):
+def resolve_purchase_product(line, update_product_details=True):
     product_name = " ".join(line["product_name"].split())
     if line["sale_price_invalid"]:
         raise PurchaseError("سعر البيع غير صحيح")
@@ -146,9 +146,18 @@ def resolve_purchase_product(line):
             name=product_name,
             base_unit_id=base_unit.id,
             cost_price=base_cost,
-            sale_price=line["sale_price"] if line["sale_price"] is not None else Decimal("0"),
-            minimum_stock=line["minimum_stock"] if line["minimum_stock"] is not None else Decimal("0"),
+            sale_price=(
+                line["sale_price"]
+                if update_product_details and line["sale_price"] is not None
+                else Decimal("0")
+            ),
+            minimum_stock=(
+                line["minimum_stock"]
+                if update_product_details and line["minimum_stock"] is not None
+                else Decimal("0")
+            ),
             is_active=True,
+            is_published=False,
         )
         db.session.add(product)
         db.session.flush()
@@ -209,9 +218,9 @@ def resolve_purchase_product(line):
 
     line["product_id"] = product.id
     line["unit_id"] = product_unit.unit_id
-    if line["sale_price"] is not None:
+    if update_product_details and line["sale_price"] is not None:
         product.sale_price = line["sale_price"]
-    if line["minimum_stock"] is not None:
+    if update_product_details and line["minimum_stock"] is not None:
         product.minimum_stock = line["minimum_stock"]
     ensure_product_barcode(product, product_unit.unit_id)
     return product
@@ -224,14 +233,21 @@ def search_purchase_products():
     if len(search) < 2:
         return jsonify(products=[])
 
-    products = Product.query.filter(
+    pattern = f"%{search}%"
+    products = Product.query.outerjoin(ProductBarcode).filter(
         Product.is_active.is_(True),
-        Product.name.ilike(f"%{search}%"),
-    ).order_by(Product.name.asc()).limit(10).all()
+        Product.is_published.is_(True),
+        db.or_(
+            Product.name.ilike(pattern),
+            Product.code.ilike(pattern),
+            db.and_(ProductBarcode.is_active.is_(True), ProductBarcode.barcode.ilike(pattern)),
+        ),
+    ).distinct().order_by(Product.name.asc()).limit(10).all()
     return jsonify(products=[
         {
             "id": product.id,
             "name": product.name,
+            "code": product.code,
             "sale_price": str(product.sale_price or 0),
             "minimum_stock": str(product.minimum_stock or 0),
             "units": [
@@ -502,7 +518,7 @@ def receive_order_remaining(order_id):
             get_current_user().id,
         )
         flash(f"تم ترحيل الكميات المتبقية لعدد {count} من الأصناف إلى مخزن الطلب", "success")
-    except (PurchaseError, InventoryError) as error:
+    except (PurchaseError, InventoryError, AccountingError, TreasuryError) as error:
         db.session.rollback()
         flash(str(error), "error")
     return redirect(url_for("purchases.order_detail", order_id=order.id))
@@ -515,9 +531,18 @@ def invoices():
     return render_template("modules/purchases/invoices.html", invoices=invoices)
 
 
+@purchases_bp.route("/invoices/<int:invoice_id>/edit", methods=["GET", "POST"])
 @purchases_bp.route("/invoices/new", methods=["GET", "POST"])
 @permission_required("purchases.create")
-def create_invoice():
+def create_invoice(invoice_id=None):
+    invoice = db.session.get(PurchaseInvoice, invoice_id) if invoice_id else None
+    if invoice_id and invoice is None:
+        flash("فاتورة الشراء غير موجودة", "error")
+        return redirect(url_for("purchases.invoices"))
+    if invoice is not None and invoice.status != "draft":
+        flash("لا يمكن تعديل فاتورة معتمدة", "error")
+        return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
+
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name.asc()).all()
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.name.asc()).all()
     approved_orders = PurchaseOrder.query.filter_by(status="approved").order_by(PurchaseOrder.created_at.desc()).all()
@@ -558,36 +583,51 @@ def create_invoice():
                 destination_fields = TreasuryService.destination_fields(request.form.get("destination"))
                 payment_method = TreasuryService.validate_payment_method(request.form.get("payment_method"))
 
-            invoice = PurchaseInvoice(
-                reference=f"TMP-{uuid4().hex}",
-                purchase_order_id=purchase_order_id,
-                supplier_id=supplier_id,
-                warehouse_id=warehouse_id,
-                payment_type=payment_type,
-                discount_amount=parse_decimal(request.form.get("discount_amount"), "0"),
-                extra_expenses=parse_decimal(request.form.get("extra_expenses"), "0"),
-                tax_amount=parse_decimal(request.form.get("tax_amount"), "0"),
-                paid_amount=paid_amount,
-                **destination_fields,
-                payment_method=payment_method,
-                created_by_id=get_current_user().id,
-            )
-            db.session.add(invoice)
-            db.session.flush()
-            invoice.reference = next_purchase_reference(PurchaseInvoice, "PINV", invoice.id)
-            suffix = 1
-            while PurchaseInvoice.query.filter(
-                PurchaseInvoice.id != invoice.id,
-                PurchaseInvoice.reference == invoice.reference,
-            ).first():
-                invoice.reference = f"{next_purchase_reference(PurchaseInvoice, 'PINV', invoice.id)}-{suffix}"
-                suffix += 1
+            if invoice is None:
+                invoice = PurchaseInvoice(
+                    reference=f"TMP-{uuid4().hex}",
+                    purchase_order_id=purchase_order_id,
+                    supplier_id=supplier_id,
+                    warehouse_id=warehouse_id,
+                    payment_type=payment_type,
+                    paid_amount=paid_amount,
+                    **destination_fields,
+                    payment_method=payment_method,
+                    created_by_id=get_current_user().id,
+                )
+                db.session.add(invoice)
+                db.session.flush()
+                invoice.reference = next_purchase_reference(PurchaseInvoice, "PINV", invoice.id)
+                suffix = 1
+                while PurchaseInvoice.query.filter(
+                    PurchaseInvoice.id != invoice.id,
+                    PurchaseInvoice.reference == invoice.reference,
+                ).first():
+                    invoice.reference = f"{next_purchase_reference(PurchaseInvoice, 'PINV', invoice.id)}-{suffix}"
+                    suffix += 1
+            else:
+                for item in invoice.items:
+                    db.session.delete(item)
+                db.session.flush()
+
+            invoice.purchase_order_id = purchase_order_id
+            invoice.supplier_id = supplier_id
+            invoice.warehouse_id = warehouse_id
+            invoice.payment_type = payment_type
+            invoice.discount_amount = parse_decimal(request.form.get("discount_amount"), "0")
+            invoice.extra_expenses = parse_decimal(request.form.get("extra_expenses"), "0")
+            invoice.tax_amount = parse_decimal(request.form.get("tax_amount"), "0")
+            invoice.paid_amount = paid_amount
+            invoice.cashbox_id = destination_fields.get("cashbox_id")
+            invoice.bank_account_id = destination_fields.get("bank_account_id")
+            invoice.wallet_account_id = destination_fields.get("wallet_account_id")
+            invoice.payment_method = payment_method
 
             subtotal = Decimal("0")
             for line in lines:
                 if line["quantity"] is None or line["unit_cost"] is None or line["quantity"] <= 0:
                     raise PurchaseError("تحقق من كميات وتكاليف أصناف الفاتورة")
-                resolve_purchase_product(line)
+                resolve_purchase_product(line, update_product_details=False)
                 order_item = None
                 if purchase_order is not None:
                     key = (line["product_id"], line["unit_id"])
@@ -618,6 +658,8 @@ def create_invoice():
                     discount_amount=0,
                     tax_amount=0,
                     line_total=line_total,
+                    sale_price=line["sale_price"],
+                    minimum_stock=line["minimum_stock"],
                 ))
                 subtotal += line_total
 
@@ -630,11 +672,45 @@ def create_invoice():
             if invoice.paid_amount > invoice.total_amount:
                 raise PurchaseError("المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة")
             db.session.commit()
-            flash("تم إنشاء فاتورة المشتريات", "success")
+            flash("تم حفظ فاتورة المشتريات", "success")
             return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
         except (PurchaseError, TreasuryError, TypeError, ValueError) as error:
             db.session.rollback()
             flash(str(error), "error")
+
+    initial_lines = []
+    selected_destination = ""
+    if invoice is not None:
+        if invoice.cashbox_id:
+            selected_destination = f"cashbox:{invoice.cashbox_id}"
+        elif invoice.bank_account_id:
+            selected_destination = f"bank:{invoice.bank_account_id}"
+        elif invoice.wallet_account_id:
+            selected_destination = f"wallet:{invoice.wallet_account_id}"
+        initial_lines = [
+            {
+                "product_id": item.product_id,
+                "product_name": item.product.name,
+                "unit_id": item.unit_id,
+                "unit_code": item.unit.code,
+                "quantity": str(format_number(item.quantity)),
+                "unit_cost": str(format_number(item.unit_cost)),
+                "sale_price": str(format_number(item.sale_price if item.sale_price is not None else item.product.sale_price or 0)),
+                "minimum_stock": str(format_number(item.minimum_stock if item.minimum_stock is not None else item.product.minimum_stock or 0)),
+                "units": [
+                    {
+                        "id": product_unit.unit_id,
+                        "code": product_unit.unit.code,
+                        "name": product_unit.unit.name,
+                    }
+                    for product_unit in item.product.product_units
+                    if product_unit.is_purchase_unit
+                    and product_unit.unit.code in ("PCS", "CTN", "KILO")
+                    and product_unit.unit.is_active
+                ],
+            }
+            for item in invoice.items
+        ]
 
     return render_template(
         "modules/purchases/invoice_form.html",
@@ -644,8 +720,30 @@ def create_invoice():
         cashboxes=cashboxes,
         banks=banks,
         wallets=wallets,
-        purchase_reference=next_purchase_reference(PurchaseInvoice, "PINV"),
+        purchase_reference=invoice.reference if invoice else next_purchase_reference(PurchaseInvoice, "PINV"),
+        invoice=invoice,
+        initial_lines=initial_lines,
+        selected_destination=selected_destination,
     )
+
+
+@purchases_bp.route("/invoices/<int:invoice_id>/delete", methods=["POST"])
+@permission_required("purchases.create")
+def delete_invoice(invoice_id):
+    invoice = db.session.get(PurchaseInvoice, invoice_id)
+    if invoice is None:
+        flash("فاتورة الشراء غير موجودة", "error")
+        return redirect(url_for("purchases.invoices"))
+    if invoice.status != "draft":
+        flash("لا يمكن حذف فاتورة معتمدة", "error")
+        return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
+
+    for item in invoice.items:
+        db.session.delete(item)
+    db.session.delete(invoice)
+    db.session.commit()
+    flash("تم حذف فاتورة المشتريات غير المعتمدة", "success")
+    return redirect(url_for("purchases.invoices"))
 
 
 @purchases_bp.route("/invoices/<int:invoice_id>")
@@ -723,19 +821,37 @@ def print_invoice(invoice_id):
 @purchases_bp.route("/invoices/<int:invoice_id>/approve", methods=["POST"])
 @permission_required("purchases.approve")
 def approve_invoice(invoice_id):
-    invoice = db.session.get(PurchaseInvoice, invoice_id)
+    invoice = PurchaseInvoice.query.filter(PurchaseInvoice.id == invoice_id).with_for_update().first()
     if invoice is None:
         flash("فاتورة الشراء غير موجودة", "error")
         return redirect(url_for("purchases.invoices"))
     approved = False
     try:
-        PurchaseService.approve_invoice(invoice, get_current_user().id)
+        PurchaseService.approve_invoice(invoice, get_current_user().id, commit=False)
+        db.session.commit()
         approved = True
-    except (PurchaseError, InventoryError, TreasuryError) as error:
+    except (PurchaseError, InventoryError, TreasuryError, AccountingError) as error:
         db.session.rollback()
         flash(str(error), "error")
     if approved:
         flash("تم اعتماد فاتورة المشتريات وإضافة الأصناف إلى المخزن المحدد", "success")
+    return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
+
+
+@purchases_bp.route("/invoices/<int:invoice_id>/unapprove", methods=["POST"])
+@permission_required("purchases.approve")
+def unapprove_invoice(invoice_id):
+    invoice = PurchaseInvoice.query.filter(PurchaseInvoice.id == invoice_id).with_for_update().first()
+    if invoice is None:
+        flash("فاتورة الشراء غير موجودة", "error")
+        return redirect(url_for("purchases.invoices"))
+    try:
+        PurchaseService.unapprove_invoice(invoice, get_current_user().id, commit=False)
+        db.session.commit()
+        flash("تم إرجاع فاتورة المشتريات إلى مسودة وعكس آثار اعتمادها", "success")
+    except (PurchaseError, InventoryError, AccountingError, TreasuryError) as error:
+        db.session.rollback()
+        flash(str(error), "error")
     return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))
 
 
@@ -752,7 +868,7 @@ def receive_invoice_remaining(invoice_id):
             get_current_user().id,
         )
         flash(f"تم استلام الكميات المتبقية لعدد {count} من الأصناف في مخزن الفاتورة", "success")
-    except (PurchaseError, InventoryError) as error:
+    except (PurchaseError, InventoryError, AccountingError, TreasuryError) as error:
         db.session.rollback()
         flash(str(error), "error")
     return redirect(url_for("purchases.invoice_detail", invoice_id=invoice.id))

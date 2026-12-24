@@ -8,7 +8,7 @@ from app.modules.auth.decorators import permission_required
 from app.modules.auth.services import get_current_user
 from app.modules.customers.models import Customer, CustomerCategory, CustomerTransaction
 from app.modules.customers.services import CustomerPaymentService, CustomerService
-from app.modules.sales.models import CustomerPayment, SalesInvoice
+from app.modules.sales.models import CustomerPayment, Quotation, SalesInvoice, SalesOrder
 from app.modules.treasury.models import BankAccount, Cashbox, WalletAccount
 
 
@@ -22,7 +22,7 @@ def index():
     category_id = request.args.get("category_id", type=int)
     customer_type = request.args.get("customer_type", "").strip()
 
-    query = Customer.query
+    query = Customer.query.filter(Customer.is_walk_in.is_(False))
     if search:
         like = f"%{search}%"
         query = query.filter(db.or_(
@@ -76,12 +76,20 @@ def detail(customer_id):
 
     transactions = CustomerTransaction.query.filter_by(customer_id=customer.id).order_by(CustomerTransaction.created_at.desc()).limit(200).all()
     payments = CustomerPayment.query.filter_by(customer_id=customer.id).order_by(CustomerPayment.payment_date.desc()).limit(10).all()
+    quotations = Quotation.query.filter_by(customer_id=customer.id).order_by(Quotation.created_at.desc()).all()
+    registered_customers = Customer.query.filter(
+        Customer.is_walk_in.is_(False),
+        Customer.is_active.is_(True),
+        Customer.id != customer.id,
+    ).order_by(Customer.name.asc()).all() if customer.is_walk_in else []
     summary = CustomerService.account_summary(customer)
     return render_template(
         "modules/customers/detail.html",
         customer=customer,
         transactions=transactions,
         payments=payments,
+        quotations=quotations,
+        registered_customers=registered_customers,
         summary=summary,
     )
 
@@ -158,6 +166,48 @@ def payment_receipt(customer_id, payment_id):
         customer=customer,
         payment=payment,
     )
+
+
+@customers_bp.route("/<int:customer_id>/convert-walk-in", methods=["POST"])
+@permission_required("customers.edit")
+def convert_walk_in(customer_id):
+    walk_in = db.session.get(Customer, customer_id)
+    if walk_in is None or not walk_in.is_walk_in:
+        flash("العميل غير موجود أو ليس عميلًا عاديًا", "error")
+        return redirect(url_for("customers.index"))
+
+    target_id = int(request.form.get("registered_customer_id") or 0)
+    target = db.session.get(Customer, target_id)
+    if target is None or target.is_walk_in or not target.is_active:
+        flash("اختر عميلًا مسجلًا صالحًا للتحويل", "error")
+        return redirect(url_for("customers.detail", customer_id=walk_in.id))
+
+    SalesInvoice.query.filter_by(customer_id=walk_in.id).update(
+        {SalesInvoice.customer_id: target.id, SalesInvoice.walk_in_name: None},
+        synchronize_session=False,
+    )
+    Quotation.query.filter_by(customer_id=walk_in.id).update(
+        {Quotation.customer_id: target.id, Quotation.walk_in_name: None},
+        synchronize_session=False,
+    )
+    SalesOrder.query.filter_by(customer_id=walk_in.id).update(
+        {SalesOrder.customer_id: target.id},
+        synchronize_session=False,
+    )
+    CustomerPayment.query.filter_by(customer_id=walk_in.id).update(
+        {CustomerPayment.customer_id: target.id},
+        synchronize_session=False,
+    )
+    CustomerTransaction.query.filter_by(customer_id=walk_in.id).update(
+        {CustomerTransaction.customer_id: target.id},
+        synchronize_session=False,
+    )
+
+    db.session.flush()
+    db.session.delete(walk_in)
+    db.session.commit()
+    flash("تم تحويل العميل العادي وربط مستنداته بالعميل المسجل", "success")
+    return redirect(url_for("customers.detail", customer_id=target.id))
 
 
 @customers_bp.route("/<int:customer_id>/edit", methods=["GET", "POST"])

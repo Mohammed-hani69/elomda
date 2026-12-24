@@ -1287,3 +1287,345 @@ FROM expenses ORDER BY expenses.created_at DESC
  LIMIT ? OFFSET ?]
 [parameters: (300, 0)]
 (Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-24 21:06:17,768 ERROR app: Exception on /dashboard [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: products.is_published
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\dashboard\routes.py", line 14, in index
+    data = ReportService.dashboard(request.args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\reports\services.py", line 205, in dashboard
+    "low_stock": low_stock_query.limit(8).all(),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: products.is_published
+[SQL: SELECT stock_balances.id AS stock_balances_id, stock_balances.product_id AS stock_balances_product_id, stock_balances.warehouse_id AS stock_balances_warehouse_id, stock_balances.available_quantity AS stock_balances_available_quantity, stock_balances.updated_at AS stock_balances_updated_at, products.id AS products_id, products.code AS products_code, products.name AS products_name, products.brand_id AS products_brand_id, products.base_unit_id AS products_base_unit_id, products.cost_price AS products_cost_price, products.sale_price AS products_sale_price, products.minimum_stock AS products_minimum_stock, products.image_filename AS products_image_filename, products.description AS products_description, products.is_active AS products_is_active, products.is_published AS products_is_published, products.created_at AS products_created_at, products.updated_at AS products_updated_at 
+FROM stock_balances JOIN products ON products.id = stock_balances.product_id JOIN warehouses ON warehouses.id = stock_balances.warehouse_id 
+WHERE stock_balances.available_quantity <= products.minimum_stock
+ LIMIT ? OFFSET ?]
+[parameters: (8, 0)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-24 21:06:24,866 ERROR app: Exception on /dashboard [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: products.is_published
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\dashboard\routes.py", line 14, in index
+    data = ReportService.dashboard(request.args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\reports\services.py", line 205, in dashboard
+    "low_stock": low_stock_query.limit(8).all(),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: products.is_published
+[SQL: SELECT stock_balances.id AS stock_balances_id, stock_balances.product_id AS stock_balances_product_id, stock_balances.warehouse_id AS stock_balances_warehouse_id, stock_balances.available_quantity AS stock_balances_available_quantity, stock_balances.updated_at AS stock_balances_updated_at, products.id AS products_id, products.code AS products_code, products.name AS products_name, products.brand_id AS products_brand_id, products.base_unit_id AS products_base_unit_id, products.cost_price AS products_cost_price, products.sale_price AS products_sale_price, products.minimum_stock AS products_minimum_stock, products.image_filename AS products_image_filename, products.description AS products_description, products.is_active AS products_is_active, products.is_published AS products_is_published, products.created_at AS products_created_at, products.updated_at AS products_updated_at 
+FROM stock_balances JOIN products ON products.id = stock_balances.product_id JOIN warehouses ON warehouses.id = stock_balances.warehouse_id 
+WHERE stock_balances.available_quantity <= products.minimum_stock
+ LIMIT ? OFFSET ?]
+[parameters: (8, 0)]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-24 22:27:57,689 ERROR app: Exception on /sales/invoices [GET]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlite3.OperationalError: no such column: sales_invoices.stock_version
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\sales\routes.py", line 387, in invoices
+    invoices = SalesInvoice.query.order_by(SalesInvoice.created_at.desc()).all()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2768, in all
+    return self._iter().all()  # type: ignore[return-value]
+           ^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\query.py", line 2921, in _iter
+    result: Union[ScalarResult[_T], Result[_T]] = self.session.execute(
+                                                  ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2555, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\session.py", line 2445, in _execute_internal
+    compile_state_cls.orm_execute_statement(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\context.py", line 367, in orm_execute_statement
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\sql\elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\engine\default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) no such column: sales_invoices.stock_version
+[SQL: SELECT sales_invoices.id AS sales_invoices_id, sales_invoices.reference AS sales_invoices_reference, sales_invoices.sales_order_id AS sales_invoices_sales_order_id, sales_invoices.customer_id AS sales_invoices_customer_id, sales_invoices.warehouse_id AS sales_invoices_warehouse_id, sales_invoices.status AS sales_invoices_status, sales_invoices.payment_type AS sales_invoices_payment_type, sales_invoices.discount_amount AS sales_invoices_discount_amount, sales_invoices.tax_amount AS sales_invoices_tax_amount, sales_invoices.subtotal AS sales_invoices_subtotal, sales_invoices.total_amount AS sales_invoices_total_amount, sales_invoices.paid_amount AS sales_invoices_paid_amount, sales_invoices.cashbox_id AS sales_invoices_cashbox_id, sales_invoices.bank_account_id AS sales_invoices_bank_account_id, sales_invoices.wallet_account_id AS sales_invoices_wallet_account_id, sales_invoices.payment_method AS sales_invoices_payment_method, sales_invoices.treasury_voucher_id AS sales_invoices_treasury_voucher_id, sales_invoices.cost_total AS sales_invoices_cost_total, sales_invoices.gross_profit AS sales_invoices_gross_profit, sales_invoices.due_date AS sales_invoices_due_date, sales_invoices.created_by_id AS sales_invoices_created_by_id, sales_invoices.approved_at AS sales_invoices_approved_at, sales_invoices.cancelled_at AS sales_invoices_cancelled_at, sales_invoices.stock_version AS sales_invoices_stock_version, sales_invoices.created_at AS sales_invoices_created_at 
+FROM sales_invoices ORDER BY sales_invoices.created_at DESC]
+(Background on this error at: https://sqlalche.me/e/21/e3q8)
+2026-12-24 22:48:42,680 ERROR app: Exception on /sales/invoices/new [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\sales\routes.py", line 676, in create_invoice
+    "product_id": item.product_id,
+                  ^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 572, in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 1071, in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 1101, in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 833, in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\loading.py", line 1731, in _load_scalar_attributes
+    raise orm_exc.ObjectDeletedError(state)
+sqlalchemy.orm.exc.ObjectDeletedError: Instance '<SalesInvoiceItem at 0x24d71874f50>' has been deleted, or its row is otherwise not present.
+2026-12-24 22:49:11,881 ERROR app: Exception on /sales/invoices/new [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\sales\routes.py", line 676, in create_invoice
+    "product_id": item.product_id,
+                  ^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 572, in __get__
+    return self.impl.get(state, dict_)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 1071, in get
+    value = self._fire_loader_callables(state, key, passive)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\attributes.py", line 1101, in _fire_loader_callables
+    return state._load_expired(state, passive)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 833, in _load_expired
+    self.manager.expired_attribute_loader(self, toload, passive)
+  File "D:\elomda\.venv\Lib\site-packages\sqlalchemy\orm\loading.py", line 1731, in _load_scalar_attributes
+    raise orm_exc.ObjectDeletedError(state)
+sqlalchemy.orm.exc.ObjectDeletedError: Instance '<SalesInvoiceItem at 0x1a871e04d10>' has been deleted, or its row is otherwise not present.
+2026-12-25 00:28:43,070 ERROR app: Exception on /sales/invoices/14/approve [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\sales\routes.py", line 965, in approve_invoice
+    SalesService.approve_invoice(invoice, get_current_user().id, commit=False)
+  File "D:\elomda\app\modules\sales\services.py", line 213, in approve_invoice
+    if not DocumentRules.can_approve(invoice.status):
+           ^^^^^^^^^^^^^
+NameError: name 'DocumentRules' is not defined
+2026-12-25 00:29:05,034 ERROR app: Exception on /sales/invoices/14/approve [POST]
+Traceback (most recent call last):
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\.venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 14, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\auth\decorators.py", line 27, in decorated_view
+    return view(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\elomda\app\modules\sales\routes.py", line 965, in approve_invoice
+    SalesService.approve_invoice(invoice, get_current_user().id, commit=False)
+  File "D:\elomda\app\modules\sales\services.py", line 213, in approve_invoice
+    if not DocumentRules.can_approve(invoice.status):
+           ^^^^^^^^^^^^^
+NameError: name 'DocumentRules' is not defined

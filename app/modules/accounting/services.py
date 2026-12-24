@@ -148,7 +148,7 @@ class AccountingService:
         return entry
 
     @staticmethod
-    def reverse_entry(entry, approved_by_id, reason):
+    def reverse_entry(entry, approved_by_id, reason, commit=True):
         if entry.status == "draft":
             raise AccountingError("لا يمكن عكس قيد مسودة؛ احذفه قبل الاعتماد")
 
@@ -180,7 +180,8 @@ class AccountingService:
             ))
 
         entry.status = "reversed"
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return reversal
 
     @staticmethod

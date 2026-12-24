@@ -10,7 +10,7 @@ from app.modules.products.models import Product, ProductBarcode, ProductUnit
 from app.modules.treasury.models import Cashbox
 from app.modules.units.models import Unit
 from app.modules.users.models import Permission, Role, User
-from app.modules.sales.models import SalesInvoice
+from app.modules.sales.models import Quotation, SalesInvoice, SalesOrder, SalesOrderItem
 from app.modules.accounting.models import JournalEntry
 from app.modules.accounting.models import Account
 
@@ -35,6 +35,8 @@ class SalesInvoiceCreationTests(unittest.TestCase):
             Permission(code="sales.view", name="View sales", is_active=True),
             Permission(code="accounting.view", name="View accounting", is_active=True),
             Permission(code="sales.approve", name="Approve sales", is_active=True),
+            Permission(code="sales.cancel", name="Cancel sales", is_active=True),
+            Permission(code="customers.view", name="View customers", is_active=True),
         ]
         role = Role(code="sales-admin", name="Sales admin", is_active=True, permissions=permissions)
         user = User(username="sales-admin", full_name="Sales Admin", is_active=True, roles=[role])
@@ -73,11 +75,27 @@ class SalesInvoiceCreationTests(unittest.TestCase):
             sale_price=Decimal("30.5"),
             is_active=True,
         )
-        db.session.add_all([warehouse, product])
+        hidden_product = Product(
+            code="PROD-DRAFT-SALES",
+            name="Unapproved purchase product",
+            base_unit_id=unit.id,
+            sale_price=Decimal("15"),
+            is_active=True,
+            is_published=False,
+        )
+        db.session.add_all([warehouse, product, hidden_product])
         db.session.flush()
         db.session.add_all([
             ProductUnit(
                 product_id=product.id,
+                unit_id=unit.id,
+                conversion_factor=Decimal("1"),
+                is_base_unit=True,
+                is_purchase_unit=True,
+                is_sale_unit=True,
+            ),
+            ProductUnit(
+                product_id=hidden_product.id,
                 unit_id=unit.id,
                 conversion_factor=Decimal("1"),
                 is_base_unit=True,
@@ -97,12 +115,20 @@ class SalesInvoiceCreationTests(unittest.TestCase):
             is_primary=True,
             is_active=True,
         )
-        db.session.add(barcode)
+        hidden_barcode = ProductBarcode(
+            product_id=hidden_product.id,
+            unit_id=unit.id,
+            barcode="9876543210982",
+            is_primary=True,
+            is_active=True,
+        )
+        db.session.add_all([barcode, hidden_barcode])
         db.session.commit()
 
         self.customer_id = customer.id
         self.warehouse_id = warehouse.id
         self.product_id = product.id
+        self.hidden_product_id = hidden_product.id
         self.unit_id = unit.id
         self.barcode = barcode.barcode
         self.cashbox_id = cashbox.id
@@ -138,6 +164,115 @@ class SalesInvoiceCreationTests(unittest.TestCase):
             **payment_fields,
         }
 
+    def test_customer_search_and_walk_in_customer_invoice(self):
+        search_response = self.client.get(
+            "/sales/customers/search",
+            query_string={"q": "Sales"},
+        )
+        self.assertEqual(search_response.status_code, 200)
+        results = search_response.get_json()["customers"]
+        self.assertTrue(any(customer["id"] == self.customer_id for customer in results))
+
+        walk_in_response = self.client.post(
+            "/sales/invoices/new",
+            data={
+                "customer_id": "",
+                "customer_search_name": "عميل عادي تجريبي",
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "cash",
+                "paid_amount": "60",
+                "destination": f"cashbox:{self.cashbox_id}",
+                "payment_method": "cash",
+                "discount_amount": "0",
+                "tax_amount": "0",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["2"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+            },
+        )
+        self.assertEqual(walk_in_response.status_code, 302)
+
+        invoice = SalesInvoice.query.one()
+        walk_in = db.session.get(Customer, invoice.customer_id)
+        self.assertTrue(walk_in.is_walk_in)
+        self.assertEqual(walk_in.name, "عميل عادي تجريبي")
+        self.assertEqual(Customer.query.filter(Customer.is_walk_in.is_(False)).count(), 1)
+
+        printed = self.client.get(f"/sales/invoices/{invoice.id}/print")
+        self.assertEqual(printed.status_code, 200)
+        self.assertIn("عميل عادي تجريبي".encode(), printed.data)
+
+    def test_walk_in_customer_cannot_use_credit_or_partial_payment(self):
+        for payment_type in ("credit", "partial"):
+            with self.subTest(payment_type=payment_type):
+                response = self.client.post(
+                    "/sales/invoices/new",
+                    data={
+                        "customer_id": "",
+                        "customer_search_name": "عميل عادي دفع محدود",
+                        "warehouse_id": str(self.warehouse_id),
+                        "payment_type": payment_type,
+                        "paid_amount": "30" if payment_type == "partial" else "0",
+                        "destination": f"cashbox:{self.cashbox_id}",
+                        "payment_method": "cash",
+                        "product_ids": [str(self.product_id)],
+                        "unit_ids": [str(self.unit_id)],
+                        "quantities": ["1"],
+                        "unit_prices": ["30"],
+                        "discounts": ["0"],
+                        "taxes": ["0"],
+                        "discount_amount": "0",
+                        "tax_amount": "0",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("العميل العادي يقبل الدفع النقدي فقط".encode(), response.data)
+
+        cash_response = self.client.post(
+            "/sales/invoices/new",
+            data={
+                "customer_id": "",
+                "customer_search_name": "عميل عادي نقدي",
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "cash",
+                "paid_amount": "30",
+                "destination": f"cashbox:{self.cashbox_id}",
+                "payment_method": "cash",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["1"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+                "discount_amount": "0",
+                "tax_amount": "0",
+            },
+        )
+        self.assertEqual(cash_response.status_code, 302)
+
+        registered_response = self.client.post(
+            "/sales/invoices/new",
+            data={
+                "customer_id": str(self.customer_id),
+                "customer_search_name": "",
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "credit",
+                "paid_amount": "0",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["1"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+                "discount_amount": "0",
+                "tax_amount": "0",
+            },
+        )
+        self.assertEqual(registered_response.status_code, 302)
+
     def test_credit_invoice_ignores_payment_fields_and_calculates_profit(self):
         response = self.client.post(
             "/sales/invoices/new",
@@ -164,6 +299,271 @@ class SalesInvoiceCreationTests(unittest.TestCase):
         self.assertNotIn("تكلفة البضاعة", detail.get_data(as_text=True))
         self.assertNotIn("نسبة هامش الربح", printed.get_data(as_text=True))
         self.assertNotIn("تكلفة البضاعة", printed.get_data(as_text=True))
+
+    def test_deleting_draft_invoice_restores_stock(self):
+        response = self.client.post(
+            "/sales/invoices/new",
+            data=self.invoice_data("credit"),
+        )
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+        stock = StockBalance.query.filter_by(
+            product_id=self.product_id,
+            warehouse_id=self.warehouse_id,
+        ).one()
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+        delete_response = self.client.post(f"/sales/invoices/{invoice.id}/delete")
+
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertIsNone(db.session.get(SalesInvoice, invoice.id))
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+    def test_editing_draft_invoice_replaces_items_and_stock_movement(self):
+        response = self.client.post(
+            "/sales/invoices/new",
+            data=self.invoice_data("credit"),
+        )
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+        stock = StockBalance.query.filter_by(
+            product_id=self.product_id,
+            warehouse_id=self.warehouse_id,
+        ).one()
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+        edit_response = self.client.get(f"/sales/invoices/{invoice.id}/edit")
+        self.assertEqual(edit_response.status_code, 200)
+        self.assertIn("تعديل فاتورة بيع".encode(), edit_response.data)
+
+        update_response = self.client.post(
+            f"/sales/invoices/{invoice.id}/edit",
+            data={
+                "customer_id": str(self.customer_id),
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "credit",
+                "paid_amount": "0",
+                "discount_amount": "0",
+                "tax_amount": "0",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["3"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+            },
+        )
+
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(invoice.total_amount, Decimal("90.0000"))
+        self.assertEqual(invoice.items[0].quantity, Decimal("3"))
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+        delete_response = self.client.post(f"/sales/invoices/{invoice.id}/delete")
+
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertIsNone(db.session.get(SalesInvoice, invoice.id))
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+    def test_stock_is_deducted_only_after_sales_invoice_approval(self):
+        response = self.client.post(
+            "/sales/invoices/new",
+            data=self.invoice_data("credit"),
+        )
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+        stock = StockBalance.query.filter_by(
+            product_id=self.product_id,
+            warehouse_id=self.warehouse_id,
+        ).one()
+
+        self.assertEqual(invoice.status, "draft")
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+        approval = self.client.post(f"/sales/invoices/{invoice.id}/approve")
+        self.assertEqual(approval.status_code, 302)
+        self.assertEqual(invoice.status, "approved")
+        self.assertEqual(stock.available_quantity, Decimal("8"))
+
+        cancellation = self.client.post(f"/sales/invoices/{invoice.id}/cancel")
+        self.assertEqual(cancellation.status_code, 302)
+        self.assertEqual(invoice.status, "cancelled")
+        self.assertEqual(stock.available_quantity, Decimal("10"))
+
+    def test_editing_order_linked_draft_invoice_keeps_order_item_and_quantity_limit(self):
+        order = SalesOrder(
+            reference="SO-EDIT-SALES",
+            customer_id=self.customer_id,
+            warehouse_id=self.warehouse_id,
+            status="approved",
+            total_amount=Decimal("150"),
+            created_by_id=User.query.filter_by(username="sales-admin").one().id,
+        )
+        db.session.add(order)
+        db.session.flush()
+        order_item = SalesOrderItem(
+            sales_order_id=order.id,
+            product_id=self.product_id,
+            unit_id=self.unit_id,
+            quantity=Decimal("5"),
+            unit_price=Decimal("30"),
+            discount_amount=Decimal("0"),
+            tax_amount=Decimal("0"),
+            line_total=Decimal("150"),
+        )
+        db.session.add(order_item)
+        db.session.commit()
+
+        response = self.client.post(
+            f"/sales/orders/{order.id}/to-invoice",
+            data={
+                "payment_type": "credit",
+                f"quantity_{order_item.id}": "2",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        invoice = SalesInvoice.query.one()
+
+        response = self.client.post(
+            f"/sales/invoices/{invoice.id}/edit",
+            data={
+                "customer_id": str(self.customer_id),
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "credit",
+                "paid_amount": "0",
+                "discount_amount": "0",
+                "tax_amount": "0",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["3"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(invoice.items[0].sales_order_item_id, order_item.id)
+        self.assertEqual(invoice.items[0].quantity, Decimal("3"))
+
+        response = self.client.post(
+            f"/sales/invoices/{invoice.id}/edit",
+            data={
+                "customer_id": str(self.customer_id),
+                "warehouse_id": str(self.warehouse_id),
+                "payment_type": "credit",
+                "paid_amount": "0",
+                "discount_amount": "0",
+                "tax_amount": "0",
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["6"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("أحد أصناف الفاتورة لا يطابق كمية متبقية في أمر البيع".encode(), response.data)
+        self.assertEqual(invoice.items[0].quantity, Decimal("3"))
+
+    def test_customer_can_create_and_view_a_saved_quotation(self):
+        form = self.client.get(f"/sales/quotations/new?customer_id={self.customer_id}")
+
+        self.assertEqual(form.status_code, 200)
+        self.assertIn("إنشاء عرض سعر".encode(), form.data)
+        self.assertIn(f'value="{self.customer_id}" selected'.encode(), form.data)
+        self.assertIn("عرض السعر مستند غير ملزم".encode(), form.data)
+
+        response = self.client.post(
+            f"/sales/quotations/new?customer_id={self.customer_id}",
+            data={
+                "customer_id": str(self.customer_id),
+                "return_customer_id": str(self.customer_id),
+                "warehouse_id": str(self.warehouse_id),
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["2"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+                "discount_amount": "0",
+                "tax_amount": "0",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, f"/customers/{self.customer_id}")
+        quotation = Quotation.query.one()
+        self.assertTrue(quotation.reference.startswith("QUO-"))
+        self.assertEqual(quotation.customer_id, self.customer_id)
+        self.assertEqual(quotation.total_amount, Decimal("60.0000"))
+        self.assertEqual(SalesInvoice.query.count(), 0)
+        self.assertEqual(db.session.get(StockBalance, 1).available_quantity, Decimal("10"))
+
+        customer_page = self.client.get(response.location)
+        self.assertEqual(customer_page.status_code, 200)
+        self.assertIn("عروض الأسعار".encode(), customer_page.data)
+        self.assertIn(quotation.reference.encode(), customer_page.data)
+        self.assertIn("طباعة عرض السعر".encode(), customer_page.data)
+        self.assertIn("تحويل لأمر بيع".encode(), customer_page.data)
+
+        printed = self.client.get(f"/sales/quotations/{quotation.id}/print")
+        self.assertEqual(printed.status_code, 200)
+        self.assertIn("عرض سعر".encode(), printed.data)
+        self.assertIn(b"quote-watermark", printed.data)
+        self.assertIn(b"images/logo.png", printed.data)
+        stylesheet = self.client.get("/static/css/modules/sales/print_quotation.css")
+        self.assertEqual(stylesheet.status_code, 200)
+        self.assertIn(b"mix-blend-mode: multiply", stylesheet.data)
+        stylesheet.close()
+
+        edit_response = self.client.get(
+            f"/sales/quotations/{quotation.id}/edit?customer_id={self.customer_id}"
+        )
+        self.assertEqual(edit_response.status_code, 200)
+        self.assertIn("تعديل عرض سعر".encode(), edit_response.data)
+        self.assertIn(self.product_id.__str__().encode(), edit_response.data)
+
+        update_response = self.client.post(
+            f"/sales/quotations/{quotation.id}/edit?customer_id={self.customer_id}",
+            data={
+                "customer_id": str(self.customer_id),
+                "return_customer_id": str(self.customer_id),
+                "warehouse_id": str(self.warehouse_id),
+                "product_ids": [str(self.product_id)],
+                "unit_ids": [str(self.unit_id)],
+                "quantities": ["3"],
+                "unit_prices": ["30"],
+                "discounts": ["0"],
+                "taxes": ["0"],
+                "discount_amount": "0",
+                "tax_amount": "0",
+            },
+        )
+        self.assertEqual(update_response.status_code, 302)
+        self.assertEqual(quotation.total_amount, Decimal("90.0000"))
+
+        delete_response = self.client.post(f"/sales/quotations/{quotation.id}/delete")
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertIsNone(db.session.get(Quotation, quotation.id))
+
+    def test_unapproved_purchase_product_is_hidden_from_invoice_and_quotation_entry(self):
+        for search_value in ("Unapproved purchase product", "PROD-DRAFT-SALES"):
+            response = self.client.get(
+                "/sales/invoices/products-search",
+                query_string={"q": search_value},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(
+                self.hidden_product_id,
+                [product["product_id"] for product in response.get_json()["products"]],
+            )
+
+        barcode_response = self.client.get(
+            "/sales/invoices/product-by-barcode",
+            query_string={"barcode": "9876543210982"},
+        )
+        self.assertEqual(barcode_response.status_code, 404)
 
     def test_cash_invoice_uses_the_full_invoice_total_as_paid_amount(self):
         response = self.client.post(

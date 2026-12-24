@@ -25,6 +25,17 @@
                         <button class="primary-button" type="submit">اعتماد الفاتورة وإضافة الأصناف للمخزن</button>
                     </form>
                     {% endif %}
+                    {% if invoice.status in ('approved', 'paid') and current_user and 'purchases.approve' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('purchases.unapprove_invoice', invoice_id=invoice.id) }}" onsubmit="return confirm('سيتم عكس آثار الاعتماد وإرجاع الفاتورة لمسودة. هل تريد المتابعة؟');">
+                        <button class="secondary-button" type="submit">إرجاع إلى مسودة</button>
+                    </form>
+                    {% endif %}
+                    {% if invoice.status == 'draft' and current_user and 'purchases.create' in current_user.permissions %}
+                    <a class="secondary-button" href="{{ url_for('purchases.create_invoice', invoice_id=invoice.id) }}">تعديل الفاتورة</a>
+                    <form method="post" action="{{ url_for('purchases.delete_invoice', invoice_id=invoice.id) }}" onsubmit="return confirm('هل تريد حذف فاتورة المشتريات؟');">
+                        <button class="secondary-button" type="submit">حذف الفاتورة</button>
+                    </form>
+                    {% endif %}
                     {% set state = namespace(has_remaining=false) %}
                     {% for item in invoice.items %}
                         {% if item.received_quantity < item.quantity %}
@@ -63,7 +74,7 @@
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية بالفاتورة</th><th>المستلم</th><th>المتبقي</th><th>التكلفة</th><th>الإجمالي</th></tr>
+                            <tr><th>المنتج</th><th>الوحدة</th><th>الكمية بالفاتورة</th><th>المستلم</th><th>المتبقي</th><th>تكلفة القطعة</th><th>الإجمالي</th></tr>
                         </thead>
                         <tbody>
                             {% for item in invoice.items %}
@@ -73,7 +84,7 @@
                                 <td>{{ item.quantity|number }}</td>
                                 <td>{{ item.received_quantity|number }}</td>
                                 <td>{{ (item.quantity - item.received_quantity)|number }}</td>
-                                <td>{{ item.unit_cost|number }}</td>
+                                <td>{{ item.base_unit_cost|number }}</td>
                                 <td>{{ item.line_total|number }}</td>
                             </tr>
                             {% else %}

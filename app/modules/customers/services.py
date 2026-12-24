@@ -12,6 +12,22 @@ from app.modules.treasury.models import TreasuryVoucher
 from app.modules.treasury.services import TreasuryError, TreasuryService
 
 
+def normalize_customer_name(name):
+    normalized = " ".join((name or "").split())
+    normalized = normalized.replace("ـ", "")
+    normalized = normalized.translate(str.maketrans({
+        "أ": "ا",
+        "إ": "ا",
+        "آ": "ا",
+        "ٱ": "ا",
+        "ى": "ي",
+        "ؤ": "و",
+        "ئ": "ي",
+        "ة": "ه",
+    }))
+    return normalized.strip().casefold()
+
+
 class CustomerService:
     @staticmethod
     def decimal(value, field_name, allow_negative=False):

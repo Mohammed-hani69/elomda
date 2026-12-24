@@ -75,6 +75,9 @@ class PurchaseInvoice(db.Model):
     due_date = db.Column(db.DateTime(timezone=True), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     approved_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    approval_version = db.Column(db.Integer, nullable=False, default=0)
+    previous_purchase_order_status = db.Column(db.String(20), nullable=True)
+    previous_purchase_order_approved_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     purchase_order = db.relationship("PurchaseOrder")
@@ -106,11 +109,30 @@ class PurchaseInvoiceItem(db.Model):
     discount_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     tax_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     line_total = db.Column(db.Numeric(18, 4), nullable=False)
+    sale_price = db.Column(db.Numeric(18, 4), nullable=True)
+    minimum_stock = db.Column(db.Numeric(18, 6), nullable=True)
+    previous_product_cost_price = db.Column(db.Numeric(18, 4), nullable=True)
+    approved_product_cost_price = db.Column(db.Numeric(18, 4), nullable=True)
+    previous_product_sale_price = db.Column(db.Numeric(18, 4), nullable=True)
+    previous_product_minimum_stock = db.Column(db.Numeric(18, 6), nullable=True)
+    previous_product_is_published = db.Column(db.Boolean, nullable=True)
 
     purchase_invoice = db.relationship("PurchaseInvoice", backref="items")
     purchase_order_item = db.relationship("PurchaseOrderItem")
     product = db.relationship("Product")
     unit = db.relationship("Unit")
+
+    @property
+    def base_unit_cost(self):
+        if self.unit_id == self.product.base_unit_id:
+            return self.unit_cost
+        product_unit = next(
+            (unit for unit in self.product.product_units if unit.unit_id == self.unit_id),
+            None,
+        )
+        if product_unit is None:
+            return self.unit_cost
+        return self.unit_cost / product_unit.conversion_factor
 
     __table_args__ = (
         CheckConstraint("quantity > 0", name="ck_purchase_invoice_items_quantity"),
@@ -272,6 +294,15 @@ class PurchasePriceHistory(db.Model):
     unit_id = db.Column(db.Integer, db.ForeignKey("units.id", ondelete="RESTRICT"), nullable=False)
     unit_cost = db.Column(db.Numeric(18, 4), nullable=False)
     purchase_invoice_id = db.Column(db.Integer, db.ForeignKey("purchase_invoices.id", ondelete="RESTRICT"), nullable=False)
+    approval_version = db.Column(db.Integer, nullable=False, default=1)
+    previous_cost_price = db.Column(db.Numeric(18, 4), nullable=True)
+    previous_sale_price = db.Column(db.Numeric(18, 4), nullable=True)
+    previous_minimum_stock = db.Column(db.Numeric(18, 6), nullable=True)
+    previous_is_published = db.Column(db.Boolean, nullable=True)
+    approved_cost_price = db.Column(db.Numeric(18, 4), nullable=True)
+    approved_sale_price = db.Column(db.Numeric(18, 4), nullable=True)
+    approved_minimum_stock = db.Column(db.Numeric(18, 6), nullable=True)
+    approved_is_published = db.Column(db.Boolean, nullable=True)
     purchased_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     product = db.relationship("Product")

@@ -9,8 +9,11 @@ from app.modules.accounting.services import AccountingService
 from app.modules.customers.models import CustomerTransaction
 from app.modules.inventory.models import StockBalance, StockMovement
 from app.modules.inventory.services import InventoryError, InventoryService
+from app.document_rules import DocumentRules
 from app.modules.sales.models import (
     CustomerPayment,
+    CustomerPaymentAllocation,
+    CustomerPaymentAllocation,
     SalesInvoice,
     SalesReturn,
     SalesReturnLine,
@@ -23,9 +26,20 @@ class SalesError(ValueError):
 
 class SalesService:
     @staticmethod
+    def invoice_journal_source(invoice, version=None):
+        version = version if version is not None else invoice.approval_version
+        return "sales_invoice" if version == 1 else f"sales_invoice_approval_{version}"
+    @staticmethod
+    def invoice_stock_movement_key(invoice, item):
+        key = f"sales-invoice:{invoice.reference}:{item.id}"
+        if invoice.stock_version > 0:
+            key = f"{key}:revision:{invoice.stock_version}"
+        return key
+
+    @staticmethod
     def create_invoice_accounting_entry(invoice, approved_by_id):
         existing = JournalEntry.query.filter_by(
-            source_type="sales_invoice",
+            source_type=SalesService.invoice_journal_source(invoice),
             source_id=invoice.id,
         ).first()
         if existing:
@@ -65,7 +79,7 @@ class SalesService:
             cogs_entry = AccountingService.create_entry(
                 reference=f"COGS-{invoice.reference}",
                 description=f"تكلفة بضاعة فاتورة مبيعات {invoice.reference}",
-                source_type="sales_invoice_cogs",
+                source_type=f"{SalesService.invoice_journal_source(invoice)}_cogs",
                 source_id=invoice.id,
                 lines=(
                     {
@@ -106,7 +120,7 @@ class SalesService:
             if item.quantity <= 0:
                 raise SalesError("كمية المبيعات يجب أن تكون أكبر من صفر")
 
-            idempotency_key = f"sales-invoice:{invoice.reference}:{item.id}"
+            idempotency_key = SalesService.invoice_stock_movement_key(invoice, item)
             existing_movement = StockMovement.query.filter_by(
                 idempotency_key=idempotency_key,
             ).first()
@@ -143,7 +157,64 @@ class SalesService:
             )
 
     @staticmethod
-    def approve_invoice(invoice, approved_by_id):
+    def reverse_draft_invoice_stock(invoice, user_id):
+        if invoice.status != "draft":
+            raise SalesError("يمكن تعديل أو حذف فواتير البيع المسودة فقط")
+        if (
+            CustomerPayment.query.filter_by(sales_invoice_id=invoice.id).first()
+            or CustomerPaymentAllocation.query.filter_by(sales_invoice_id=invoice.id).first()
+            or SalesReturn.query.filter_by(sales_invoice_id=invoice.id).first()
+            or CustomerTransaction.query.filter_by(
+                source_type="sales_invoice",
+                source_id=invoice.id,
+            ).first()
+            or JournalEntry.query.filter(
+                JournalEntry.source_id == invoice.id,
+                JournalEntry.source_type.in_(("sales_invoice", "sales_invoice_cogs")),
+            ).first()
+        ):
+            raise SalesError("لا يمكن تعديل أو حذف الفاتورة لارتباطها بحركة مالية أو مرتجع")
+        for item in invoice.items:
+            movement = StockMovement.query.filter_by(
+                idempotency_key=SalesService.invoice_stock_movement_key(invoice, item),
+            ).first()
+            if movement is None:
+                continue
+            if StockMovement.query.filter_by(reversal_of_id=movement.id).first():
+                raise SalesError("سبق عكس حركة مخزون لهذه المسودة")
+            InventoryService.reverse_movement(
+                movement,
+                user_id,
+                f"استعادة مخزون مسودة فاتورة بيع {invoice.reference}",
+            )
+
+    @staticmethod
+    def delete_draft_invoice(invoice, user_id):
+        if invoice.status != "draft":
+            raise SalesError("لا يمكن حذف فاتورة بيع معتمدة؛ استخدم إجراء الإلغاء")
+        if (
+            CustomerPayment.query.filter_by(sales_invoice_id=invoice.id).first()
+            or CustomerPaymentAllocation.query.filter_by(sales_invoice_id=invoice.id).first()
+            or SalesReturn.query.filter_by(sales_invoice_id=invoice.id).first()
+            or JournalEntry.query.filter(
+                JournalEntry.source_id == invoice.id,
+                JournalEntry.source_type.in_(("sales_invoice", "sales_invoice_cogs")),
+            ).first()
+        ):
+            raise SalesError("لا يمكن حذف الفاتورة لارتباطها بحركة مالية أو مرتجع")
+
+        SalesService.reverse_draft_invoice_stock(invoice, user_id)
+        for item in invoice.items:
+            db.session.delete(item)
+        db.session.delete(invoice)
+        db.session.commit()
+
+    @staticmethod
+    def approve_invoice(invoice, approved_by_id, commit=True):
+        if not DocumentRules.can_approve(invoice.status):
+            raise SalesError("لا يمكن اعتماد فاتورة بيع غير مسودة")
+        invoice.approval_version += 1
+        invoice.approval_version += 1
         if invoice.status != "draft":
             raise SalesError("لا يمكن اعتماد فاتورة بيع غير مسودة")
         if not invoice.items:
@@ -206,7 +277,7 @@ class SalesService:
                     customer_id=invoice.customer_id,
                     reference=invoice.reference,
                     transaction_type="payment",
-                    source_type="sales_invoice",
+                    source_type=SalesService.invoice_journal_source(invoice),
                     source_id=invoice.id,
                     debit_amount=Decimal("0"),
                     credit_amount=invoice.paid_amount,
@@ -249,7 +320,8 @@ class SalesService:
                 TreasuryService.approve_voucher(voucher, approved_by_id, commit=False)
                 invoice.treasury_voucher_id = voucher.id
 
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return invoice
 
     @staticmethod
@@ -346,21 +418,27 @@ class SalesService:
             created_by_id=approved_by_id,
         ))
 
-        original_entry = JournalEntry.query.filter_by(source_type="sales_invoice", source_id=invoice.id).first()
+        original_entry = JournalEntry.query.filter_by(
+            source_type=SalesService.invoice_journal_source(invoice),
+            source_id=invoice.id,
+        ).first()
         if original_entry:
             AccountingService.reverse_entry(original_entry, approved_by_id, f"عكس فاتورة بيع لمرتجع {purchase_return.reference}")
         db.session.commit()
         return purchase_return
 
     @staticmethod
-    def cancel_invoice(invoice, approved_by_id, reason):
-        if invoice.status not in ("draft", "approved", "paid"):
+    def cancel_invoice(invoice, approved_by_id, reason, commit=True):
+        if not DocumentRules.can_cancel(invoice.status):
             raise SalesError("لا يمكن إلغاء هذه الفاتورة")
+
+        if CustomerPaymentAllocation.query.filter_by(sales_invoice_id=invoice.id).first():
+            raise SalesError("لا يمكن إلغاء الفاتورة؛ توجد دفعة يدوية مخصصة لها")
 
         was_approved = invoice.status in ("approved", "paid")
         for item in invoice.items:
             original_movement = StockMovement.query.filter_by(
-                idempotency_key=f"sales-invoice:{invoice.reference}:{item.id}",
+                idempotency_key=SalesService.invoice_stock_movement_key(invoice, item),
             ).first()
             if original_movement is None:
                 continue
@@ -384,8 +462,50 @@ class SalesService:
         invoice.cancelled_at = datetime.now(timezone.utc)
 
         if was_approved:
+            for payment in CustomerPayment.query.filter_by(sales_invoice_id=invoice.id).with_for_update().all():
+                if CustomerPaymentAllocation.query.filter_by(payment_id=payment.id).first():
+                    raise SalesError("لا يمكن إلغاء الفاتورة؛ دفعتها مرتبطة بتخصيص يدوي متعدد الفواتير")
+                voucher = payment.treasury_voucher
+                if voucher is not None:
+                    voucher_entry = JournalEntry.query.filter_by(
+                        source_type="treasury_voucher",
+                        source_id=voucher.id,
+                    ).first()
+                    if voucher_entry is not None:
+                        AccountingService.reverse_entry(
+                            voucher_entry,
+                            approved_by_id,
+                            f"إلغاء سند دفعة فاتورة مبيعات {invoice.reference}",
+                            commit=False,
+                        )
+                    voucher.status = "cancelled"
+                payment.status = "cancelled"
+                payment_transaction = CustomerTransaction.query.filter_by(
+                    source_type="customer_payment",
+                    source_id=payment.id,
+                    transaction_type="payment",
+                ).first()
+                if payment_transaction is None:
+                    payment_transaction = CustomerTransaction.query.filter_by(
+                        source_type=SalesService.invoice_journal_source(invoice),
+                        source_id=invoice.id,
+                        transaction_type="payment",
+                    ).first()
+                if payment_transaction is not None:
+                    db.session.add(CustomerTransaction(
+                        customer_id=payment.customer_id,
+                        reference=f"REV-{payment.reference}",
+                        transaction_type="payment_cancellation",
+                        source_type="customer_payment_cancellation",
+                        source_id=payment.id,
+                        debit_amount=payment_transaction.credit_amount,
+                        credit_amount=Decimal("0"),
+                        description=f"عكس دفعة فاتورة مبيعات {invoice.reference}",
+                        created_by_id=approved_by_id,
+                    ))
+
             original_entry = JournalEntry.query.filter_by(
-                source_type="sales_invoice",
+                source_type=SalesService.invoice_journal_source(invoice),
                 source_id=invoice.id,
             ).first()
             if original_entry:
@@ -393,10 +513,11 @@ class SalesService:
                     original_entry,
                     approved_by_id,
                     f"إلغاء فاتورة مبيعات {invoice.reference}",
+                    commit=False,
                 )
 
             cogs_entry = JournalEntry.query.filter_by(
-                source_type="sales_invoice_cogs",
+                source_type=f"{SalesService.invoice_journal_source(invoice)}_cogs",
                 source_id=invoice.id,
             ).first()
             if cogs_entry:
@@ -404,6 +525,7 @@ class SalesService:
                     cogs_entry,
                     approved_by_id,
                     f"عكس تكلفة إلغاء فاتورة مبيعات {invoice.reference}",
+                    commit=False,
                 )
 
             db.session.add(CustomerTransaction(
@@ -417,5 +539,6 @@ class SalesService:
                 description=f"إلغاء فاتورة مبيعات: {reason}",
                 created_by_id=approved_by_id,
             ))
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return invoice

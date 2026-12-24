@@ -65,10 +65,14 @@ document.addEventListener("DOMContentLoaded", () => {
         row.querySelector(".purchase-product-name").value = product.name;
         setProductMetadata(row, product);
         setUnitOptions(row, product.units);
+        const unitSelect = row.querySelector(".purchase-unit-select");
+        unitSelect.value = product.units?.[0]?.code || "PCS";
+        updateUnitFields(row);
         const results = row.querySelector(".purchase-product-results");
         results.hidden = true;
         row.querySelector(".purchase-product-name").setAttribute("aria-expanded", "false");
         setFeedback(row, `تم اختيار المنتج ${product.name}`);
+        row.querySelector('[name="quantities"]').focus();
     };
 
     const searchProducts = async (query) => {
@@ -96,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
             option.type = "button";
             option.className = "purchase-product-option";
             option.setAttribute("role", "option");
-            option.textContent = product.name;
+            option.textContent = `${product.name} — ${product.code}`;
             option.addEventListener("mousedown", (event) => event.preventDefault());
             option.addEventListener("click", () => selectExistingProduct(row, product));
             results.append(option);
@@ -113,9 +117,12 @@ document.addEventListener("DOMContentLoaded", () => {
             input.value = query;
             setProductMetadata(row);
             setUnitOptions(row);
+            row.querySelector(".purchase-unit-select").value = "PCS";
+            updateUnitFields(row);
             results.hidden = true;
             input.setAttribute("aria-expanded", "false");
             setFeedback(row, "سيتم إنشاء المنتج تلقائيًا عند حفظ المستند.");
+            row.querySelector('[name="quantities"]').focus();
         });
         results.append(createOption);
         results.hidden = false;
@@ -187,5 +194,22 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     addButton.addEventListener("click", () => createLine().querySelector(".purchase-product-name").focus());
-    createLine();
+    const initialLines = JSON.parse(lines.dataset.initialLines || "[]");
+    if (initialLines.length) {
+        for (const initialLine of initialLines) {
+            const row = createLine();
+            row.querySelector(".purchase-product-id").value = String(initialLine.product_id);
+            row.querySelector(".purchase-product-name").value = initialLine.product_name;
+            row.querySelector('[name="quantities"]').value = initialLine.quantity;
+            row.querySelector('[name="unit_costs"]').value = initialLine.unit_cost;
+            row.querySelector('[name="sale_prices"]').value = initialLine.sale_price;
+            row.querySelector('[name="minimum_stocks"]').value = initialLine.minimum_stock;
+            setUnitOptions(row, initialLine.units);
+            row.querySelector(".purchase-unit-select").value = initialLine.unit_code;
+            updateUnitFields(row);
+            setFeedback(row, `تم اختيار المنتج ${initialLine.product_name}`);
+        }
+    } else {
+        createLine();
+    }
 });

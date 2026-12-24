@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>عرض سعر {{ quotation.reference }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modules/sales/print_quotation.css') }}">
+</head>
+<body>
+    <nav class="quote-toolbar" aria-label="إجراءات عرض السعر">
+        <a href="{{ url_for('customers.detail', customer_id=quotation.customer_id) }}">العودة للعميل</a>
+        <button type="button" onclick="window.print()">طباعة عرض السعر</button>
+    </nav>
+    <main class="quote-sheet">
+        <div class="quote-watermark" aria-hidden="true">
+            <img src="{{ url_for('static', filename='images/logo.png') }}" alt="">
+        </div>
+        <header class="quote-header">
+            <div class="quote-brand">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="شعار ELOMDA">
+                <div><strong>ELOMDA</strong><span>لوازم الفنادق والمخازن</span></div>
+            </div>
+            <div class="quote-heading">
+                <span class="quote-eyebrow">مستند تجاري</span>
+                <h1>عرض سعر</h1>
+                <strong class="quote-reference">{{ quotation.reference }}</strong>
+            </div>
+        </header>
+
+        <section class="quote-parties">
+            <div class="quote-customer">
+                <span>مقدم إلى</span>
+                <strong>{{ quotation.display_name }}</strong>
+                {% if quotation.customer.company_name %}<small>{{ quotation.customer.company_name }}</small>{% endif %}
+                {% if quotation.customer.phone %}<small>{{ quotation.customer.phone }}</small>{% endif %}
+                {% if quotation.customer.address %}<small>{{ quotation.customer.address }}</small>{% endif %}
+            </div>
+            <div class="quote-meta">
+                <div><span>تاريخ الإصدار</span><strong>{{ quotation.created_at.strftime('%Y-%m-%d') }}</strong></div>
+                <div><span>رقم العرض</span><strong>{{ quotation.reference }}</strong></div>
+                <div><span>المخزن</span><strong>{{ quotation.warehouse.name }}</strong></div>
+                <div><span>الحالة</span><strong>{{ 'تم التحويل لأمر بيع' if quotation.status == 'converted' else 'عرض سعر' }}</strong></div>
+            </div>
+        </section>
+
+        <section class="quote-items">
+            <div class="quote-section-heading"><span></span><h2>تفاصيل العرض</h2></div>
+            <table>
+                <thead><tr><th>#</th><th>المنتج</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>خصم</th><th>ضريبة</th><th>الإجمالي</th></tr></thead>
+                <tbody>
+                    {% for item in quotation.items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="quote-item-name">{{ item.product.name }}</td>
+                        <td>{{ item.unit.name }}</td>
+                        <td>{{ item.quantity|number }}</td>
+                        <td>{{ item.unit_price|number }}</td>
+                        <td>{{ item.discount_amount|number }}</td>
+                        <td>{{ item.tax_amount|number }}</td>
+                        <td class="quote-item-total">{{ item.line_total|number }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="quote-empty">لا توجد أصناف في عرض السعر</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <footer class="quote-footer">
+            <div class="quote-note">
+                <span>ملاحظة</span>
+                <p>هذا عرض سعر استرشادي، ولا يُعد فاتورة بيع أو مستندًا لصرف المخزون.</p>
+            </div>
+            <div class="quote-totals">
+                <div><span>خصم العرض</span><strong>{{ quotation.discount_amount|number }}</strong></div>
+                <div><span>ضريبة العرض</span><strong>{{ quotation.tax_amount|number }}</strong></div>
+                <div class="quote-grand-total"><span>الإجمالي النهائي</span><strong>{{ quotation.total_amount|number }}</strong></div>
+            </div>
+        </footer>
+        <div class="quote-signature"><span>اعتماد العميل</span><span>ختم الشركة</span></div>
+        <div class="quote-bottom-line"><span>{{ quotation.reference }}</span><span>ELOMDA ERP</span></div>
+    </main>
+</body>
+</html>

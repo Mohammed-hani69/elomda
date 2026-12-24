@@ -16,6 +16,14 @@
                 <div class="page-actions">
                     <a class="secondary-button" target="_blank" href="{{ url_for('sales.print_invoice', invoice_id=invoice.id) }}">طباعة</a>
                     <a class="secondary-button" href="{{ url_for('sales.invoices') }}">القائمة</a>
+                    {% if invoice.status == 'draft' and current_user and 'sales.create' in current_user.permissions %}
+                    <a class="secondary-button" href="{{ url_for('sales.create_invoice', invoice_id=invoice.id) }}">تعديل</a>
+                    {% endif %}
+                    {% if invoice.status == 'draft' and current_user and 'sales.create' in current_user.permissions %}
+                    <form method="post" action="{{ url_for('sales.delete_invoice', invoice_id=invoice.id) }}" onsubmit="return confirm('هل تريد حذف مسودة فاتورة البيع وإرجاع الكمية للمخزن؟');">
+                        <button class="secondary-button" type="submit">حذف</button>
+                    </form>
+                    {% endif %}
                     {% if invoice.status == 'draft' and current_user and 'sales.approve' in current_user.permissions %}
                     <form method="post" action="{{ url_for('sales.approve_invoice', invoice_id=invoice.id) }}">
                         <button class="primary-button" type="submit">اعتماد الفاتورة</button>
@@ -34,7 +42,7 @@
             {% endfor %}
 
             {% if invoice.status == 'draft' %}
-            <div class="notice info">تم خصم الكميات من المخزن عند إنشاء الفاتورة. اعتماد الفاتورة يسجل أثرها المالي ولا يخصم المخزون مرة أخرى.</div>
+            <div class="notice info">الفاتورة مسودة؛ لن تُخصم الكميات من المخزون حتى اعتماد الفاتورة. اعتماد الفاتورة يخصم الكميات ويسجل أثرها المالي.</div>
             {% elif invoice.status in ('approved', 'paid') %}
             <div class="notice success">الفاتورة معتمدة؛ تم خصم كمياتها من المخزن.</div>
             {% elif invoice.status == 'cancelled' %}
@@ -43,7 +51,7 @@
 
             <section class="panel">
                 <div class="sales-summary">
-                    <div><span>العميل</span><strong>{{ invoice.customer.name }}</strong></div>
+                    <div><span>العميل</span><strong>{{ invoice.display_name }}</strong></div>
                     <div><span>المخزن</span><strong>{{ invoice.warehouse.name }}</strong></div>
                     <div><span>الحالة</span><strong>{{ {'draft':'مسودة','approved':'معتمدة','paid':'مدفوعة','cancelled':'ملغاة'}.get(invoice.status, invoice.status) }}</strong></div>
                     <div><span>الإجمالي</span><strong>{{ invoice.total_amount|integer_number }}</strong></div>

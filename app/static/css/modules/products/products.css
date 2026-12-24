@@ -5,6 +5,8 @@
 .product-thumbnail { width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; color: var(--primary); background: var(--primary-soft); }
 .product-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
 .row-actions { display: flex; gap: 10px; }
+.product-warehouse-row, .product-detail-warehouse { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 120px; }
+.product-warehouse-row strong, .product-detail-warehouse strong { direction: ltr; }
 .row-actions .table-action { flex: 0 0 auto; }
 .product-barcode-print-button { padding: 0; border: 0; color: var(--primary); background: transparent; font: inherit; cursor: pointer; }
 .product-barcode-print-button:hover { text-decoration: underline; }

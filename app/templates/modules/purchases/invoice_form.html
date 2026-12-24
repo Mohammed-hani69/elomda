@@ -12,36 +12,36 @@
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
             <div class="page-heading">
-                <div><p class="page-eyebrow">المشتريات</p><h1>إنشاء فاتورة شراء</h1></div>
+                <div><p class="page-eyebrow">المشتريات</p><h1>{{ 'تعديل فاتورة شراء' if invoice else 'إنشاء فاتورة شراء' }}</h1></div>
                 <a class="secondary-button" href="{{ url_for('purchases.invoices') }}">العودة للقائمة</a>
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="notice {{ category }}">{{ message }}</div>
             {% endfor %}
-            <form class="panel form-panel purchase-form" method="post">
+            <form class="panel form-panel purchase-form purchase-invoice-form" method="post" action="{{ url_for('purchases.create_invoice', invoice_id=invoice.id) if invoice else url_for('purchases.create_invoice') }}">
                 <section class="form-section">
                     <h2>بيانات الفاتورة</h2>
                     <div class="form-grid">
                         <div class="form-field"><label for="purchase-reference">رقم الفاتورة</label><input id="purchase-reference" name="reference" value="{{ purchase_reference }}" readonly required><small class="form-help">يُنشأ الرقم تلقائيًا عند الحفظ.</small></div>
-                        <div class="form-field"><label for="supplier-id">المورد</label><select id="supplier-id" name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><label for="warehouse-id">المخزن</label><select id="warehouse-id" name="warehouse_id" required><option value="">اختر المخزن</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}">{{ warehouse.name }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><label for="purchase-order-id">طلب شراء</label><select id="purchase-order-id" name="purchase_order_id"><option value="">بدون طلب</option>{% for order in approved_orders %}<option value="{{ order.id }}">{{ order.reference }}</option>{% endfor %}</select></div>
-                        <div class="form-field"><label for="payment-type">نوع الدفع</label><select id="payment-type" name="payment_type" required><option value="credit">آجل</option><option value="cash">نقدي</option></select></div>
-                        <div class="form-field"><label for="paid-amount">المدفوع مقدمًا / الدفعة الجزئية</label><input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="0"><small id="purchase-payment-hint" class="form-help">للدفع الآجل اتركه صفرًا. عند اختيار نقدي يُسجل إجمالي الفاتورة مدفوعًا عند الاعتماد.</small></div>
+                        <div class="form-field"><label for="supplier-id">المورد</label><select id="supplier-id" name="supplier_id" required><option value="">اختر المورد</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}" {{ 'selected' if invoice and invoice.supplier_id == supplier.id }}>{{ supplier.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="warehouse-id">المخزن</label><select id="warehouse-id" name="warehouse_id" required><option value="">اختر المخزن</option>{% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {{ 'selected' if invoice and invoice.warehouse_id == warehouse.id }}>{{ warehouse.name }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="purchase-order-id">طلب شراء</label><select id="purchase-order-id" name="purchase_order_id"><option value="">بدون طلب</option>{% for order in approved_orders %}<option value="{{ order.id }}" {{ 'selected' if invoice and invoice.purchase_order_id == order.id }}>{{ order.reference }}</option>{% endfor %}</select></div>
+                        <div class="form-field"><label for="payment-type">نوع الدفع</label><select id="payment-type" name="payment_type" required><option value="credit" {{ 'selected' if not invoice or invoice.payment_type == 'credit' }}>آجل</option><option value="cash" {{ 'selected' if invoice and invoice.payment_type == 'cash' }}>نقدي</option></select></div>
+                        <div class="form-field"><label for="paid-amount">المدفوع مقدمًا / الدفعة الجزئية</label><input id="paid-amount" name="paid_amount" type="number" step="0.0001" min="0" value="{{ invoice.paid_amount if invoice else '0' }}"><small id="purchase-payment-hint" class="form-help">للدفع الآجل اتركه صفرًا. عند اختيار نقدي يُسجل إجمالي الفاتورة مدفوعًا عند الاعتماد.</small></div>
                         <div class="form-field purchase-payment-destination" hidden><label for="purchase-invoice-destination">الدفع من الحساب</label><select id="purchase-invoice-destination" name="destination">
                             <option value="">اختر الحساب المالي</option>
-                            {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
-                            {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
-                            {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}" {{ 'selected' if selected_destination == 'cashbox:' ~ cashbox.id }}>{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}" {{ 'selected' if selected_destination == 'bank:' ~ bank.id }}>{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
+                            {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}" {{ 'selected' if selected_destination == 'wallet:' ~ wallet.id }}>{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
                         </select></div>
                         <div class="form-field purchase-payment-destination" hidden><label for="purchase-invoice-payment-method">طريقة الدفع</label><select id="purchase-invoice-payment-method" name="payment_method">
-                            <option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option>
+                            <option value="cash" {{ 'selected' if not invoice or invoice.payment_method == 'cash' }}>نقدي</option><option value="bank_transfer" {{ 'selected' if invoice and invoice.payment_method == 'bank_transfer' }}>تحويل بنكي</option><option value="instapay" {{ 'selected' if invoice and invoice.payment_method == 'instapay' }}>إنستاباي</option><option value="wallet" {{ 'selected' if invoice and invoice.payment_method == 'wallet' }}>محفظة إلكترونية</option><option value="check" {{ 'selected' if invoice and invoice.payment_method == 'check' }}>شيك</option><option value="other" {{ 'selected' if invoice and invoice.payment_method == 'other' }}>أخرى</option>
                         </select></div>
                     </div>
                 </section>
                 <section class="form-section">
                     <h2>أصناف الفاتورة</h2>
-                    <div class="purchase-lines" id="purchase-lines" data-product-search-url="{{ url_for('purchases.search_purchase_products') }}"></div>
+                    <div class="purchase-lines" id="purchase-lines" data-product-search-url="{{ url_for('purchases.search_purchase_products') }}" data-initial-lines='{{ initial_lines|tojson }}'></div>
                     <template id="purchase-line-template">
                         <div class="purchase-line">
                             <div class="purchase-product">
@@ -74,9 +74,9 @@
                 <section class="form-section">
                     <h2>إجماليات مستندية</h2>
                     <div class="form-grid">
-                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="0.0001" min="0" value="0"></div>
-                        <div class="form-field"><label for="extra-expenses">مصاريف إضافية</label><input id="extra-expenses" name="extra_expenses" type="number" step="0.0001" min="0" value="0"></div>
-                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="0"></div>
+                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="0.0001" min="0" value="{{ invoice.discount_amount if invoice else '0' }}"></div>
+                        <div class="form-field"><label for="extra-expenses">مصاريف إضافية</label><input id="extra-expenses" name="extra_expenses" type="number" step="0.0001" min="0" value="{{ invoice.extra_expenses if invoice else '0' }}"></div>
+                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="0.0001" min="0" value="{{ invoice.tax_amount if invoice else '0' }}"></div>
                     </div>
                 </section>
                 <div class="form-actions"><button class="primary-button" type="submit">حفظ الفاتورة</button><a class="secondary-button" href="{{ url_for('purchases.invoices') }}">إلغاء</a></div>
@@ -107,5 +107,6 @@
 </script>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/numeric-input-step.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/modules/purchases/purchases.js') }}" defer></script>
 {% endblock %}

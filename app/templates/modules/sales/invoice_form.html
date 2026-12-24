@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}إنشاء فاتورة بيع - ELOMDA ERP{% endblock %}
+{% block title %}{{ ('تعديل عرض سعر' if quotation else 'إنشاء عرض سعر') if is_quotation|default(false) else ('تعديل فاتورة بيع' if invoice else 'إنشاء فاتورة بيع') }} - ELOMDA ERP{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/users/users.css') }}">
@@ -12,65 +12,77 @@
         {% include "components/topbar.html" %}
         <main class="dashboard-main">
             <div class="page-heading">
-                <div><p class="page-eyebrow">المبيعات</p><h1>إنشاء فاتورة بيع</h1></div>
-                <a class="secondary-button" href="{{ url_for('sales.invoices') }}">العودة للقائمة</a>
+                <div><p class="page-eyebrow">{{ 'عرض سعر' if is_quotation|default(false) else 'المبيعات' }}</p><h1>{{ ('تعديل عرض سعر' if quotation else 'إنشاء عرض سعر') if is_quotation|default(false) else ('تعديل فاتورة بيع' if invoice else 'إنشاء فاتورة بيع') }}</h1></div>
+                <a class="secondary-button" href="{{ url_for('sales.invoice_detail', invoice_id=invoice.id) if invoice else url_for('customers.detail', customer_id=return_customer_id) if is_quotation|default(false) and return_customer_id else url_for('sales.quotations') if is_quotation|default(false) else url_for('sales.invoices') }}">العودة للقائمة</a>
             </div>
             {% for category, message in get_flashed_messages(with_categories=true) %}
             <div class="notice {{ category }}">{{ message }}</div>
             {% endfor %}
-            <div class="notice info">عند حفظ الفاتورة ستُخصم الكميات مباشرةً من المخزن المحدد. يمكنك إلغاء المسودة لإرجاع الكميات.</div>
-            <form class="panel form-panel sales-form" method="post">
+            <div class="notice info">{{ 'عرض السعر مستند غير ملزم ولا يخصم الكميات من المخزون.' if is_quotation|default(false) else 'عند حفظ الفاتورة لن تُخصم الكميات من المخزن. تُخصم الكميات فقط عند اعتماد الفاتورة، ويستطيع المستخدم إرجاعها بإلغاء الفاتورة المعتمدة.' }}</div>
+            <form class="panel form-panel sales-form" method="post" data-customer-search-url="{{ url_for('sales.invoice_customer_search') if not is_quotation|default(false) else '' }}" data-line-error="{{ '1' if (field_errors|default({})).get('lines') else '' }}">
+                {% if is_quotation|default(false) and return_customer_id %}<input type="hidden" name="return_customer_id" value="{{ return_customer_id }}">{% endif %}
                 <section class="form-section">
-                    <h2>بيانات الفاتورة</h2>
+                    <h2>{{ 'بيانات عرض السعر' if is_quotation|default(false) else 'بيانات الفاتورة' }}</h2>
                     <div class="form-grid">
                         <div class="form-field">
-                            <label for="invoice-reference">رقم الفاتورة</label>
+                            <label for="invoice-reference">{{ 'رقم عرض السعر' if is_quotation|default(false) else 'رقم الفاتورة' }}</label>
                             <input id="invoice-reference" name="reference" value="{{ invoice_reference }}" readonly required>
                             <small class="form-help">يُنشأ رقم الفاتورة تلقائيًا عند الحفظ.</small>
                         </div>
-                        <div class="form-field">
+                        <div class="form-field customer-search-field {{ 'is-invalid' if (field_errors|default({})).get('customer') }}">
+                            {% if is_quotation|default(false) %}
                             <label for="customer-id">العميل</label>
                             <select id="customer-id" name="customer_id" required>
                                 <option value="">اختر العميل</option>
-                                {% for customer in customers %}<option value="{{ customer.id }}">{{ customer.name }}</option>{% endfor %}
+                                {% for customer in customers %}<option value="{{ customer.id }}" {{ 'selected' if selected_customer_id == customer.id or invoice and invoice.customer_id == customer.id }}>{{ customer.name }}</option>{% endfor %}
                             </select>
+                            {% else %}
+                            <label for="customer-search">العميل</label>
+                            <input type="hidden" id="customer-id" name="customer_id" value="{{ selected_customer_id or '' }}">
+                            <input type="hidden" name="customer_search_name" id="customer-search-name" value="">
+                            <input id="customer-search" name="customer_search_display" type="search" autocomplete="off" value="{{ selected_customer_name or '' }}" placeholder="اكتب اسم العميل أو جزءًا منه" aria-label="العميل" role="combobox" aria-expanded="false">
+                            <div class="customer-search-results" id="customer-search-results" role="listbox" hidden></div>
+                            <small class="form-help">اختر عميلًا مسجلًا، أو اكتب اسم عميل عادي ثم اضغط «استخدام الاسم».</small>
+                            {% if (field_errors|default({})).get('customer') %}<small class="field-error">{{ (field_errors|default({})).get('customer') }}</small>{% endif %}
+                            {% endif %}
                         </div>
-                        <div class="form-field">
+                        <div class="form-field {{ 'is-invalid' if (field_errors|default({})).get('warehouse') }}">
                             <label for="warehouse-id">المخزن</label>
                             <select id="warehouse-id" name="warehouse_id" required>
                                 <option value="">اختر المخزن</option>
-                                {% for warehouse in warehouses %}<option value="{{ warehouse.id }}">{{ warehouse.name }}</option>{% endfor %}
+                                {% for warehouse in warehouses %}<option value="{{ warehouse.id }}" {{ 'selected' if selected_warehouse_id == warehouse.id or invoice and invoice.warehouse_id == warehouse.id }}>{{ warehouse.name }}</option>{% endfor %}
                             </select>
+                            {% if (field_errors|default({})).get('warehouse') %}<small class="field-error">{{ (field_errors|default({})).get('warehouse') }}</small>{% endif %}
                         </div>
-                        <div class="form-field">
+                        <div class="form-field" {% if is_quotation|default(false) %}hidden{% endif %}>
                             <label for="payment-type">نوع الدفع</label>
                             <select id="payment-type" name="payment_type" required>
-                                <option value="credit">آجل</option><option value="cash">نقدي</option><option value="partial">جزئي</option>
+                                <option value="credit" {{ 'selected' if not invoice or invoice.payment_type == 'credit' }}>آجل</option><option value="cash" {{ 'selected' if invoice and invoice.payment_type == 'cash' }}>نقدي</option><option value="partial" {{ 'selected' if invoice and invoice.payment_type == 'partial' }}>جزئي</option>
                             </select>
                         </div>
                         <div class="form-field payment-amount-field" hidden>
                             <label for="paid-amount">المدفوع</label>
-                            <input id="paid-amount" name="paid_amount" type="number" step="1" min="0" value="0" readonly>
+                            <input id="paid-amount" name="paid_amount" type="number" step="1" min="0" value="{{ invoice.paid_amount if invoice else '0' }}" readonly>
                         </div>
                         <div class="form-field payment-destination-field" hidden>
                             <label for="invoice-destination">استلام الدفعة في</label>
                             <select id="invoice-destination" name="destination">
                                 <option value="">اختر الحساب المالي</option>
-                                {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}">{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
-                                {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}">{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
-                                {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}">{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if cashboxes %}<optgroup label="الخزائن">{% for cashbox in cashboxes %}<option value="cashbox:{{ cashbox.id }}" {{ 'selected' if selected_destination == 'cashbox:' ~ cashbox.id }}>{{ cashbox.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if banks %}<optgroup label="الحسابات البنكية">{% for bank in banks %}<option value="bank:{{ bank.id }}" {{ 'selected' if selected_destination == 'bank:' ~ bank.id }}>{{ bank.name }}</option>{% endfor %}</optgroup>{% endif %}
+                                {% if wallets %}<optgroup label="المحافظ الإلكترونية">{% for wallet in wallets %}<option value="wallet:{{ wallet.id }}" {{ 'selected' if selected_destination == 'wallet:' ~ wallet.id }}>{{ wallet.name }}</option>{% endfor %}</optgroup>{% endif %}
                             </select>
                         </div>
                         <div class="form-field payment-destination-field" hidden>
                             <label for="invoice-payment-method">طريقة الدفع</label>
                             <select id="invoice-payment-method" name="payment_method">
-                                <option value="cash">نقدي</option><option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستاباي</option><option value="wallet">محفظة إلكترونية</option><option value="check">شيك</option><option value="other">أخرى</option>
+                                <option value="cash" {{ 'selected' if not invoice or invoice.payment_method == 'cash' }}>نقدي</option><option value="bank_transfer" {{ 'selected' if invoice and invoice.payment_method == 'bank_transfer' }}>تحويل بنكي</option><option value="instapay" {{ 'selected' if invoice and invoice.payment_method == 'instapay' }}>إنستاباي</option><option value="wallet" {{ 'selected' if invoice and invoice.payment_method == 'wallet' }}>محفظة إلكترونية</option><option value="check" {{ 'selected' if invoice and invoice.payment_method == 'check' }}>شيك</option><option value="other" {{ 'selected' if invoice and invoice.payment_method == 'other' }}>أخرى</option>
                             </select>
                         </div>
                     </div>
                 </section>
                 <section class="form-section">
-                    <h2>الأصناف</h2>
+                    <h2>{{ 'أصناف عرض السعر' if is_quotation|default(false) else 'الأصناف' }}</h2>
                     <div class="sales-invoice-preview" role="status" aria-live="polite">
                         <span id="sales-product-count">عدد المنتجات المختارة: 0 — لا يوجد حد ثابت لعدد الأصناف.</span>
                         <span>الإجمالي الحالي: <strong id="sales-invoice-total">0</strong></span>
@@ -86,7 +98,7 @@
                         </div>
                         <p class="camera-help">وجّه الكاميرا إلى الباركود وانتظر قراءته؛ سيُبحث عن المنتج تلقائيًا دون التقاط صورة.</p>
                     </dialog>
-                    <div class="sales-lines" id="sales-lines"
+                    <div class="sales-lines" id="sales-lines" data-initial-lines='{{ initial_lines|default([])|tojson }}'
                          data-product-search-url="{{ url_for('sales.invoice_products_search') }}"
                          data-product-barcode-url="{{ url_for('sales.invoice_product_by_barcode') }}"></div>
                     <template id="sales-line-template">
@@ -116,10 +128,10 @@
                     <button class="secondary-button" id="add-sales-line" type="button">إضافة صنف</button>
                 </section>
                 <section class="form-section">
-                    <h2>الإجماليات</h2>
+                    <h2>{{ 'إجماليات عرض السعر' if is_quotation|default(false) else 'الإجماليات' }}</h2>
                     <div class="form-grid">
-                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="1" min="0" value="0"></div>
-                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="1" min="0" value="0"></div>
+                        <div class="form-field"><label for="discount-amount">خصم الفاتورة</label><input id="discount-amount" name="discount_amount" type="number" step="1" min="0" value="{{ (quotation.discount_amount|integer_number) if quotation else (invoice.discount_amount|integer_number) if invoice else '0' }}"></div>
+                        <div class="form-field"><label for="tax-amount">ضريبة الفاتورة</label><input id="tax-amount" name="tax_amount" type="number" step="1" min="0" value="{{ (quotation.tax_amount|integer_number) if quotation else (invoice.tax_amount|integer_number) if invoice else '0' }}"></div>
                     </div>
                 </section>
                 {% if show_profit_preview %}
@@ -134,8 +146,8 @@
                 </section>
                 {% endif %}
                 <div class="form-actions">
-                    <button class="primary-button" type="submit">حفظ الفاتورة وخصم الكميات</button>
-                    <a class="secondary-button" href="{{ url_for('sales.invoices') }}">إلغاء</a>
+                    <button class="primary-button" type="submit">{{ 'حفظ التعديلات' if quotation or invoice else 'حفظ عرض السعر' if is_quotation|default(false) else 'حفظ الفاتورة وخصم الكميات' }}</button>
+                    <a class="secondary-button" href="{{ url_for('sales.invoice_detail', invoice_id=invoice.id) if invoice else url_for('customers.detail', customer_id=return_customer_id) if is_quotation|default(false) and return_customer_id else url_for('sales.quotations') if is_quotation|default(false) else url_for('sales.invoices') }}">إلغاء</a>
                 </div>
             </form>
         </main>
@@ -143,5 +155,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/numeric-input-step.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/modules/sales/sales.js') }}" defer></script>
 {% endblock %}

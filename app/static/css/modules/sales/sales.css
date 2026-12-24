@@ -1,5 +1,11 @@
 .sales-form { max-width: var(--form-width-wide); }
 .sales-form [hidden] { display: none !important; }
+.sales-stock-warning { margin: 8px 0; }
+.sales-line.is-invalid-stock-row { border-color: #b91c1c; box-shadow: 0 0 0 2px rgba(185,28,28,.10); }
+.sales-form .is-invalid input,
+.sales-form .is-invalid select,
+.sales-line input.is-invalid { border-color: #b91c1c !important; box-shadow: 0 0 0 2px rgba(185,28,28,.10); }
+.sales-form .field-error { display: block; margin-top: 5px; color: #b91c1c; font-size: 11px; font-weight: 600; }
 .sales-invoice-preview { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid rgba(109,40,217,.14); border-radius: 8px; color: var(--text-secondary); background: rgba(109,40,217,.035); font-size: 13px; }
 .sales-invoice-preview strong { color: var(--text-primary); }
 .sales-profit-preview .sales-summary { margin: 0; }
@@ -55,6 +61,15 @@
 .return-line span { color: var(--text-secondary); font-size: 12px; }
 .return-line input[type="number"] { height: var(--control-height-compact); min-width: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; }
 .row-actions { display: flex; gap: 10px; }
+.customer-search-field { position: relative; }
+.customer-search-results { position: absolute; z-index: 30; inset-inline: 0; top: calc(100% - 2px); max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 7px; background: #fff; box-shadow: var(--shadow-md); }
+.customer-search-option { width: 100%; min-height: 38px; display: block; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--border); color: var(--text-primary); background: #fff; font: inherit; text-align: right; cursor: pointer; }
+.customer-search-option:hover { background: var(--primary-soft); }
+.customer-walk-in-option { color: var(--primary); font-weight: 650; }
+.sales-invoice-actions { align-items: center; flex-wrap: wrap; gap: 10px; }
+.sales-invoice-actions form { display: inline-flex; margin: 0; }
+.sales-delete-action { padding: 0; border: 0; color: #a43838; background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.sales-delete-action:hover { color: #7f2525; text-decoration: underline; }
 .text-action { border: 0; color: var(--primary); background: transparent; cursor: pointer; }
 .recent-panel { margin-top: 16px; }
 .page-actions { display: flex; align-items: center; gap: 8px; }

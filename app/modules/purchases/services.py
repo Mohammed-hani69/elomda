@@ -23,6 +23,7 @@ from app.modules.purchases.models import (
 )
 from app.modules.suppliers.models import Supplier, SupplierTransaction
 from app.modules.treasury.services import TreasuryError, TreasuryService
+from app.document_rules import DocumentRules
 
 
 class PurchaseError(ValueError):
@@ -31,9 +32,14 @@ class PurchaseError(ValueError):
 
 class PurchaseService:
     @staticmethod
+    def invoice_approval_source_type(invoice, version=None):
+        version = version if version is not None else invoice.approval_version
+        return "purchase_invoice" if version == 1 else f"purchase_invoice_approval_{version}"
+
+    @staticmethod
     def create_invoice_accounting_entry(invoice, approved_by_id):
         existing = JournalEntry.query.filter_by(
-            source_type="purchase_invoice",
+            source_type=PurchaseService.invoice_approval_source_type(invoice),
             source_id=invoice.id,
         ).first()
         if existing:
@@ -45,9 +51,9 @@ class PurchaseService:
             raise PurchaseError("حسابات المخزون أو الموردين غير معرفة في دليل الحسابات")
 
         entry = AccountingService.create_entry(
-            reference=f"PINV-{invoice.reference}",
+            reference=f"PINV-{invoice.reference}" if invoice.approval_version == 1 else f"PINV-{invoice.reference}-A{invoice.approval_version}",
             description=f"فاتورة مشتريات {invoice.reference}",
-            source_type="purchase_invoice",
+            source_type=PurchaseService.invoice_approval_source_type(invoice),
             source_id=invoice.id,
             lines=(
                 {
@@ -86,13 +92,20 @@ class PurchaseService:
 
         invoice = PurchaseInvoice.query.filter_by(purchase_order_id=order.id).first()
         if invoice is not None:
+            previous_order_state = (order.status, order.approved_at)
             order.status = "approved"
             order.approved_at = datetime.now(timezone.utc)
-            PurchaseService.approve_invoice(invoice, approved_by_id)
+            PurchaseService.approve_invoice(
+                invoice,
+                approved_by_id,
+                previous_purchase_order_state=previous_order_state,
+            )
             return order
 
         order.status = "approved"
         order.approved_at = datetime.now(timezone.utc)
+        for item in order.items:
+            item.product.is_published = True
         PurchaseService._receive_order_items(order, approved_by_id)
         db.session.commit()
         return order
@@ -145,23 +158,43 @@ class PurchaseService:
         return received_count
 
     @staticmethod
-    def approve_invoice(invoice, approved_by_id):
-        if invoice.status != "draft":
+    def approve_invoice(invoice, approved_by_id, previous_purchase_order_state=None, commit=True):
+        if not DocumentRules.can_approve(invoice.status):
             raise PurchaseError("لا يمكن اعتماد فاتورة غير مسودة")
         if not invoice.items:
             raise PurchaseError("فاتورة الشراء لا تحتوي على أصناف")
 
+        invoice.approval_version += 1
         invoice.status = "approved"
         invoice.approved_at = datetime.now(timezone.utc)
+        for item in invoice.items:
+            item.previous_product_cost_price = item.product.cost_price
+            item.previous_product_sale_price = item.product.sale_price
+            item.previous_product_minimum_stock = item.product.minimum_stock
+            item.previous_product_is_published = item.product.is_published
+        for item in invoice.items:
+            if item.sale_price is not None:
+                item.product.sale_price = item.sale_price
+            if item.minimum_stock is not None:
+                item.product.minimum_stock = item.minimum_stock
+            item.product.is_published = True
         if invoice.purchase_order is not None:
+            previous_order_state = previous_purchase_order_state or (
+                invoice.purchase_order.status,
+                invoice.purchase_order.approved_at,
+            )
+            invoice.previous_purchase_order_status = previous_order_state[0]
+            invoice.previous_purchase_order_approved_at = previous_order_state[1]
             invoice.purchase_order.status = "approved"
             invoice.purchase_order.approved_at = invoice.approved_at
 
         PurchaseService._receive_invoice_items(invoice, approved_by_id)
+        for item in invoice.items:
+            item.approved_product_cost_price = item.product.cost_price
         PurchaseService.create_invoice_accounting_entry(invoice, approved_by_id)
 
         transaction = SupplierTransaction.query.filter_by(
-            source_type="purchase_invoice",
+            source_type=PurchaseService.invoice_approval_source_type(invoice),
             source_id=invoice.id,
             transaction_type="invoice",
         ).first()
@@ -170,7 +203,7 @@ class PurchaseService:
                 supplier_id=invoice.supplier_id,
                 reference=invoice.reference,
                 transaction_type="invoice",
-                source_type="purchase_invoice",
+                source_type=PurchaseService.invoice_approval_source_type(invoice),
                 source_id=invoice.id,
                 debit_amount=Decimal("0"),
                 credit_amount=invoice.total_amount,
@@ -185,7 +218,11 @@ class PurchaseService:
             )):
                 raise PurchaseError("حدد حساب دفع الفاتورة وطريقة الدفع قبل اعتمادها")
             payment = SupplierPayment(
-                reference=f"PAY-{invoice.reference}",
+                reference=(
+                    f"PAY-{invoice.reference}"
+                    if invoice.approval_version == 1
+                    else f"PAY-{invoice.reference}-A{invoice.approval_version}"
+                ),
                 supplier_id=invoice.supplier_id,
                 purchase_invoice_id=invoice.id,
                 amount=invoice.paid_amount,
@@ -203,7 +240,199 @@ class PurchaseService:
             invoice.treasury_voucher_id = payment.treasury_voucher_id
             if invoice.paid_amount == invoice.total_amount:
                 invoice.status = "paid"
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        return invoice
+
+    @staticmethod
+    def unapprove_invoice(invoice, approved_by_id, commit=True):
+        if not DocumentRules.can_reverse(invoice.status):
+            raise PurchaseError("لا يمكن إرجاع فاتورة غير معتمدة إلى المسودة")
+        if invoice.approval_version <= 0 or any(
+            item.previous_product_cost_price is None
+            or item.approved_product_cost_price is None
+            or item.previous_product_sale_price is None
+            or item.previous_product_minimum_stock is None
+            or item.previous_product_is_published is None
+            for item in invoice.items
+        ):
+            raise PurchaseError("لا تتوفر بيانات الحالة السابقة لهذه الفاتورة؛ لا يمكن إرجاعها بأمان")
+
+        expected_product_values = {}
+        for item in invoice.items:
+            expected = expected_product_values.setdefault(item.product_id, {
+                "cost_price": item.approved_product_cost_price,
+                "sale_price": item.previous_product_sale_price,
+                "minimum_stock": item.previous_product_minimum_stock,
+            })
+            if item.sale_price is not None:
+                expected["sale_price"] = item.sale_price
+            if item.minimum_stock is not None:
+                expected["minimum_stock"] = item.minimum_stock
+        for product_id, expected in expected_product_values.items():
+            later_movement = StockMovement.query.filter(
+                StockMovement.product_id == product_id,
+                StockMovement.created_at >= invoice.approved_at,
+                StockMovement.source_type != "purchase_invoice",
+            ).first()
+            if later_movement:
+                raise PurchaseError("لا يمكن إرجاع الفاتورة؛ صدر مستند مخزني لاحق يعتمد على أحد منتجاتها")
+
+            product = db.session.get(Product, product_id)
+            if (
+                product.cost_price != expected["cost_price"]
+                or product.sale_price != expected["sale_price"]
+                or product.minimum_stock != expected["minimum_stock"]
+                or not product.is_published
+            ):
+                raise PurchaseError("تغيرت بيانات أحد المنتجات بعد اعتماد الفاتورة؛ لا يمكن استعادتها تلقائيًا")
+
+        if PurchaseReturn.query.filter_by(purchase_invoice_id=invoice.id).first():
+            raise PurchaseError("لا يمكن إرجاع الفاتورة لوجود مرتجع مرتبط بها")
+        if GoodsReceiving.query.filter_by(purchase_invoice_id=invoice.id).first():
+            raise PurchaseError("لا يمكن إرجاع الفاتورة لوجود مستند استلام مرتبط بها")
+        allocations = SupplierPaymentAllocation.query.filter_by(purchase_invoice_id=invoice.id).with_for_update().all()
+        if allocations:
+            raise PurchaseError("لا يمكن إرجاع الفاتورة؛ توجد دفعة يدوية مخصصة لها")
+
+        version = invoice.approval_version
+        automatic_reference = (
+            f"PAY-{invoice.reference}"
+            if version == 1
+            else f"PAY-{invoice.reference}-A{version}"
+        )
+        payments = SupplierPayment.query.filter_by(purchase_invoice_id=invoice.id).with_for_update().all()
+        active_payments = [payment for payment in payments if payment.status != "cancelled"]
+        automatic_payments = [
+            payment for payment in active_payments
+            if payment.reference == automatic_reference
+            and payment.notes == "دفعة مسجلة مع اعتماد فاتورة المشتريات"
+        ]
+        if any(payment not in automatic_payments for payment in active_payments):
+            raise PurchaseError("لا يمكن إرجاع الفاتورة لوجود دفعة مورد مسجلة خارج اعتماد الفاتورة")
+        if invoice.paid_amount > 0 and not automatic_payments:
+            raise PurchaseError("لا يمكن إرجاع الفاتورة قبل عكس الدفعة المرتبطة بها")
+
+        invoice_movement_by_item = {}
+        own_movements_by_product = {}
+        for item in invoice.items:
+            movement_key = f"purchase-invoice:{invoice.reference}:{item.id}"
+            if version > 1:
+                movement_key = f"{movement_key}:approval:{version}"
+            movement = StockMovement.query.filter_by(idempotency_key=movement_key).first()
+            if movement is None:
+                continue
+            if StockMovement.query.filter_by(reversal_of_id=movement.id).first():
+                raise PurchaseError("سبق عكس حركة مخزون لهذه الفاتورة")
+            invoice_movement_by_item[item.id] = movement
+            own_movements_by_product.setdefault(item.product_id, set()).add(movement.id)
+
+        for product_id, movement_ids in own_movements_by_product.items():
+            latest_own_movement_id = max(movement_ids)
+            later_movement = StockMovement.query.filter(
+                StockMovement.product_id == product_id,
+                StockMovement.id > latest_own_movement_id,
+            ).first()
+            if later_movement:
+                raise PurchaseError("لا يمكن إرجاع الفاتورة بعد إجراء حركة مخزون لاحقة على أحد منتجاتها")
+
+        for item in invoice.items:
+            movement = invoice_movement_by_item.get(item.id)
+            if movement is not None:
+                InventoryService.reverse_movement(
+                    movement,
+                    approved_by_id,
+                    f"إرجاع فاتورة شراء {invoice.reference} إلى مسودة",
+                )
+                if item.purchase_order_item is not None:
+                    item.purchase_order_item.received_quantity -= movement.quantity
+                    if item.purchase_order_item.received_quantity < 0:
+                        raise PurchaseError("تعذر استعادة الكمية المستلمة في طلب الشراء")
+
+        for item in reversed(invoice.items):
+            item.product.cost_price = item.previous_product_cost_price
+            item.product.sale_price = item.previous_product_sale_price
+            item.product.minimum_stock = item.previous_product_minimum_stock
+            item.product.is_published = item.previous_product_is_published
+            item.received_quantity = Decimal("0")
+
+        source_type = PurchaseService.invoice_approval_source_type(invoice, version)
+        journal_entry = JournalEntry.query.filter_by(
+            source_type=source_type,
+            source_id=invoice.id,
+        ).first()
+        if journal_entry is not None:
+            if journal_entry.status != "approved":
+                raise PurchaseError("القيد المحاسبي للفاتورة ليس معتمدًا ولا يمكن عكسه تلقائيًا")
+            AccountingService.reverse_entry(
+                journal_entry,
+                approved_by_id,
+                f"إرجاع فاتورة مشتريات {invoice.reference} إلى مسودة",
+                commit=False,
+            )
+
+        supplier_transaction = SupplierTransaction.query.filter_by(
+            source_type=source_type,
+            source_id=invoice.id,
+            transaction_type="invoice",
+        ).first()
+        if supplier_transaction is not None:
+            db.session.add(SupplierTransaction(
+                supplier_id=invoice.supplier_id,
+                reference=f"REV-{invoice.reference}-A{version}",
+                transaction_type="invoice_cancellation",
+                source_type=f"purchase_invoice_unapproval_{version}",
+                source_id=invoice.id,
+                debit_amount=supplier_transaction.credit_amount,
+                credit_amount=Decimal("0"),
+                description=f"عكس اعتماد فاتورة مشتريات {invoice.reference}",
+                created_by_id=approved_by_id,
+            ))
+
+        for payment in automatic_payments:
+            voucher = payment.treasury_voucher
+            if voucher is not None:
+                payment_entry = JournalEntry.query.filter_by(
+                    source_type="treasury_voucher",
+                    source_id=voucher.id,
+                ).first()
+                if payment_entry is not None:
+                    if payment_entry.status != "approved":
+                        raise PurchaseError("قيد دفعة الفاتورة ليس معتمدًا ولا يمكن عكسه تلقائيًا")
+                    AccountingService.reverse_entry(
+                        payment_entry,
+                        approved_by_id,
+                        f"عكس دفعة فاتورة مشتريات {invoice.reference}",
+                        commit=False,
+                    )
+                voucher.status = "cancelled"
+            payment.status = "cancelled"
+            payment_transaction = SupplierTransaction.query.filter_by(
+                source_type="supplier_payment",
+                source_id=payment.id,
+                transaction_type="supplier_payment",
+            ).first()
+            if payment_transaction is not None:
+                db.session.add(SupplierTransaction(
+                    supplier_id=payment.supplier_id,
+                    reference=f"REV-{payment.reference}",
+                    transaction_type="supplier_payment_cancellation",
+                    source_type=f"supplier_payment_unapproval_{version}",
+                    source_id=payment.id,
+                    debit_amount=Decimal("0"),
+                    credit_amount=payment_transaction.debit_amount,
+                    description=f"عكس دفعة اعتماد فاتورة {invoice.reference}",
+                    created_by_id=approved_by_id,
+                ))
+
+        if invoice.purchase_order is not None:
+            invoice.purchase_order.status = invoice.previous_purchase_order_status or "approved"
+            invoice.purchase_order.approved_at = invoice.previous_purchase_order_approved_at
+        invoice.status = "draft"
+        invoice.approved_at = None
+        invoice.treasury_voucher_id = None
+        if commit:
+            db.session.commit()
         return invoice
 
     @staticmethod
@@ -257,7 +486,11 @@ class PurchaseService:
                 source_type="purchase_invoice",
                 source_id=invoice.id,
                 created_by_id=received_by_id,
-                idempotency_key=f"purchase-invoice:{invoice.reference}:{item.id}",
+                idempotency_key=(
+                    f"purchase-invoice:{invoice.reference}:{item.id}"
+                    if invoice.approval_version == 1
+                    else f"purchase-invoice:{invoice.reference}:{item.id}:approval:{invoice.approval_version}"
+                ),
                 notes=f"استلام فاتورة شراء {invoice.reference}",
             )
 
@@ -279,6 +512,15 @@ class PurchaseService:
                 unit_id=item.unit_id,
                 unit_cost=item.unit_cost,
                 purchase_invoice_id=invoice.id,
+                approval_version=invoice.approval_version,
+                previous_cost_price=item.previous_product_cost_price,
+                previous_sale_price=item.previous_product_sale_price,
+                previous_minimum_stock=item.previous_product_minimum_stock,
+                previous_is_published=item.previous_product_is_published,
+                approved_cost_price=item.approved_product_cost_price,
+                approved_sale_price=item.sale_price,
+                approved_minimum_stock=item.minimum_stock,
+                approved_is_published=True,
             ))
             received_count += 1
 
@@ -430,7 +672,10 @@ class PurchaseService:
             created_by_id=approved_by_id,
         ))
 
-        original_entry = JournalEntry.query.filter_by(source_type="purchase_invoice", source_id=invoice.id).first()
+        original_entry = JournalEntry.query.filter_by(
+            source_type=PurchaseService.invoice_approval_source_type(invoice),
+            source_id=invoice.id,
+        ).first()
         if original_entry:
             AccountingService.reverse_entry(original_entry, approved_by_id, f"عكس فاتورة شراء لمرتجع {purchase_return.reference}")
         db.session.commit()

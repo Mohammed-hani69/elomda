@@ -17,12 +17,17 @@ class Quotation(db.Model):
     tax_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     total_amount = db.Column(db.Numeric(18, 4), nullable=False, default=0)
     valid_until = db.Column(db.DateTime(timezone=True), nullable=True)
+    walk_in_name = db.Column(db.String(200), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     customer = db.relationship("Customer")
     warehouse = db.relationship("Warehouse")
     created_by = db.relationship("User")
+
+    @property
+    def display_name(self):
+        return self.walk_in_name or self.customer.name
 
 
 class QuotationItem(db.Model):
@@ -117,6 +122,9 @@ class SalesInvoice(db.Model):
     created_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     approved_at = db.Column(db.DateTime(timezone=True), nullable=True)
     cancelled_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    walk_in_name = db.Column(db.String(200), nullable=True)
+    approval_version = db.Column(db.Integer, nullable=False, default=0)
+    stock_version = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
     sales_order = db.relationship("SalesOrder")
@@ -127,6 +135,10 @@ class SalesInvoice(db.Model):
     wallet_account = db.relationship("WalletAccount")
     treasury_voucher = db.relationship("TreasuryVoucher")
     created_by = db.relationship("User")
+
+    @property
+    def display_name(self):
+        return self.walk_in_name or self.customer.name
 
     __table_args__ = (
         CheckConstraint("payment_type in ('cash','credit','partial')", name="ck_sales_invoices_payment_type"),

@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from app import create_app
 from app.extensions import db
+from app.modules.accounting.models import Account
 from app.modules.accounting.models import Account, JournalEntry
 from app.modules.branches.models import Branch, Warehouse
 from app.modules.expenses.models import Expense, ExpenseCategory, ExpensePayment
@@ -226,6 +227,34 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
             Decimal("-40.0000"),
         )
 
+        unapproval = self.client.post(f"/purchases/invoices/{invoice.id}/unapprove")
+        self.assertEqual(unapproval.status_code, 302)
+        self.assertEqual(invoice.status, "draft")
+        self.assertEqual(voucher.status, "cancelled")
+        self.assertEqual(purchase_entry.status, "reversed")
+        self.assertEqual(
+            TreasuryService.destination_balances(
+                "cashbox",
+                [db.session.get(Cashbox, self.cashbox_id)],
+            )[self.cashbox_id],
+            Decimal("0"),
+        )
+
+        reapproval = self.client.post(f"/purchases/invoices/{invoice.id}/approve")
+        self.assertEqual(reapproval.status_code, 302)
+        self.assertEqual(invoice.status, "paid")
+        second_voucher = TreasuryVoucher.query.filter_by(
+            reference=f"SUP-PAY-PAY-{invoice.reference}-A2"
+        ).one()
+        self.assertEqual(second_voucher.status, "approved")
+        self.assertEqual(
+            TreasuryService.destination_balances(
+                "cashbox",
+                [db.session.get(Cashbox, self.cashbox_id)],
+            )[self.cashbox_id],
+            Decimal("-40.0000"),
+        )
+
     def test_kilo_unit_is_available_for_purchase_and_sales(self):
         response = self.client.post(
             "/purchases/invoices/new",
@@ -250,6 +279,24 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
         ).order_by(PurchaseInvoice.id.desc()).one().items[0]
         self.assertEqual(purchase_item.unit.name, "ك")
         self.assertEqual(purchase_item.product.base_unit.name, "ك")
+
+        hidden_search = self.client.get(
+            "/sales/invoices/products-search?q=Rice"
+        )
+        self.assertEqual(hidden_search.status_code, 200)
+        self.assertEqual(hidden_search.get_json()["products"], [])
+
+        if Account.query.filter_by(code="1301").first() is None:
+            db.session.add(Account(
+                code="1301",
+                name="Inventory",
+                account_type="asset",
+                normal_balance="debit",
+                is_active=True,
+            ))
+            db.session.commit()
+        approval = self.client.post(f"/purchases/invoices/{purchase_item.purchase_invoice_id}/approve")
+        self.assertEqual(approval.status_code, 302)
 
         search_response = self.client.get(
             "/sales/invoices/products-search?q=Rice"
@@ -310,6 +357,17 @@ class TreasuryPaymentFlowTests(unittest.TestCase):
             )[self.cashbox_id],
             Decimal("-40.0000"),
         )
+
+        unapproval = self.client.post(f"/purchases/invoices/{invoice.id}/unapprove")
+        self.assertEqual(unapproval.status_code, 302)
+        self.assertEqual(invoice.status, "draft")
+        self.assertEqual(order.status, "draft")
+        self.assertEqual(order.items[0].received_quantity, Decimal("0"))
+
+        reapproval = self.client.post(f"/purchases/orders/{order.id}/approve")
+        self.assertEqual(reapproval.status_code, 302)
+        self.assertEqual(order.status, "approved")
+        self.assertEqual(invoice.status, "paid")
 
     def test_credit_purchase_entry_allows_partial_payment(self):
         response = self.client.post(

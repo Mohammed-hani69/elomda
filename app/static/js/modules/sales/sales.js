@@ -14,11 +14,118 @@ document.addEventListener("DOMContentLoaded", () => {
     const invoicePaymentMethodSelect = document.querySelector("#invoice-payment-method");
     const invoiceDiscountInput = document.querySelector("#discount-amount");
     const invoiceTaxInput = document.querySelector("#tax-amount");
+    const warehouseSelect = document.querySelector("#warehouse-id");
     const invoiceTotalDisplay = document.querySelector("#sales-invoice-total");
     const productCountDisplay = document.querySelector("#sales-product-count");
     const costTotalDisplay = document.querySelector("#sales-cost-total");
     const grossProfitDisplay = document.querySelector("#sales-gross-profit");
     const profitMarginDisplay = document.querySelector("#sales-profit-margin");
+
+    const customerSearch = document.querySelector("#customer-search");
+    const customerIdInput = document.querySelector("#customer-id");
+    const customerNameInput = document.querySelector("#customer-search-name");
+    const customerResults = document.querySelector("#customer-search-results");
+    const customerSearchUrl = lines?.closest(".sales-form")?.dataset.customerSearchUrl;
+
+    const clearWalkInCustomer = () => {
+        if (!customerIdInput || !customerNameInput) return;
+        const name = customerSearch?.value.trim() || "";
+        customerIdInput.value = "";
+        customerNameInput.value = name;
+        const creditOption = paymentTypeSelect?.querySelector('option[value="credit"]');
+        const partialOption = paymentTypeSelect?.querySelector('option[value="partial"]');
+        if (name) {
+            if (paymentTypeSelect.value !== "cash") {
+                paymentTypeSelect.value = "cash";
+                paymentTypeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            if (creditOption) creditOption.disabled = true;
+            if (partialOption) partialOption.disabled = true;
+        } else {
+            if (creditOption) creditOption.disabled = false;
+            if (partialOption) partialOption.disabled = false;
+        }
+    };
+
+    if (customerSearch && customerResults && customerSearchUrl) {
+        let customerSearchGeneration = 0;
+
+        customerSearch.addEventListener("input", () => {
+            clearWalkInCustomer();
+            const query = customerSearch.value.trim();
+            const generation = ++customerSearchGeneration;
+            if (query.length < 2) {
+                customerResults.replaceChildren();
+                customerResults.hidden = true;
+                customerSearch.setAttribute("aria-expanded", "false");
+                return;
+            }
+
+            window.setTimeout(async () => {
+                if (generation !== customerSearchGeneration) return;
+                try {
+                    const url = new URL(customerSearchUrl, window.location.origin);
+                    url.searchParams.set("q", query);
+                    const response = await fetch(url, { headers: { Accept: "application/json" } });
+                    const result = await response.json();
+                    customerResults.replaceChildren();
+
+                    for (const customer of result.customers || []) {
+                        const option = document.createElement("button");
+                        option.type = "button";
+                        option.className = "customer-search-option";
+                        option.textContent = `${customer.name}${customer.company_name ? ` — ${customer.company_name}` : ""}`;
+                        option.addEventListener("mousedown", (event) => event.preventDefault());
+                        option.addEventListener("click", () => {
+                            customerIdInput.value = String(customer.id);
+                            customerNameInput.value = "";
+                            customerSearch.value = customer.name;
+                            customerResults.hidden = true;
+                            customerSearch.setAttribute("aria-expanded", "false");
+                            paymentTypeSelect.querySelector('option[value="credit"]').disabled = false;
+                            paymentTypeSelect.querySelector('option[value="partial"]').disabled = false;
+                        });
+                        customerResults.append(option);
+                    }
+
+                    const walkInOption = document.createElement("button");
+                    walkInOption.type = "button";
+                    walkInOption.className = "customer-search-option customer-walk-in-option";
+                    walkInOption.textContent = `استخدام الاسم كعميل عادي: ${query}`;
+                    walkInOption.addEventListener("mousedown", (event) => event.preventDefault());
+                    walkInOption.addEventListener("click", () => {
+                        customerIdInput.value = "";
+                        customerNameInput.value = query;
+                        customerSearch.value = query;
+                        customerResults.hidden = true;
+                        customerSearch.setAttribute("aria-expanded", "false");
+                        paymentTypeSelect.value = "cash";
+                        paymentTypeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                    });
+                    customerResults.append(walkInOption);
+                    customerResults.hidden = false;
+                    customerSearch.setAttribute("aria-expanded", "true");
+                } catch (error) {
+                    customerResults.replaceChildren();
+                    customerResults.hidden = true;
+                }
+            }, 180);
+        });
+
+        customerSearch.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !customerResults.hidden) {
+                event.preventDefault();
+                customerResults.querySelector(".customer-search-option")?.click();
+            }
+        });
+
+        customerSearch.addEventListener("blur", () => {
+            window.setTimeout(() => {
+                customerResults.hidden = true;
+                customerSearch.setAttribute("aria-expanded", "false");
+            }, 150);
+        });
+    }
 
     if (!lines || !lineTemplate || !addLineButton || !cameraDialog || !cameraVideo || !cameraStatus || !closeCameraButton ||
         !paymentTypeSelect || !paidAmountInput || !paymentAmountField || !invoiceDestinationSelect ||
@@ -38,6 +145,48 @@ document.addEventListener("DOMContentLoaded", () => {
     let cameraRequestPending = false;
 
     const numberValue = (row, selector) => Number(row.querySelector(selector).value) || 0;
+
+    const stockWarning = document.createElement("div");
+    stockWarning.className = "notice error sales-stock-warning";
+    stockWarning.hidden = true;
+    stockWarning.setAttribute("role", "alert");
+    lines?.before(stockWarning);
+
+    const checkStockAvailability = async () => {
+        if (!warehouseSelect || !lines) return true;
+        const warehouseId = warehouseSelect.value;
+        if (!warehouseId) return true;
+        let insufficient = [];
+
+        for (const row of [...lines.children]) {
+            const productId = row.querySelector(".sales-product")?.value;
+            const unitId = row.querySelector('[name="unit_ids"]')?.value;
+            const quantity = numberValue(row, '[name="quantities"]');
+            if (!productId || !unitId || quantity <= 0) continue;
+
+            const url = new URL("/sales/invoices/stock-check", window.location.origin);
+            url.searchParams.set("product_id", productId);
+            url.searchParams.set("unit_id", unitId);
+            url.searchParams.set("warehouse_id", warehouseId);
+            url.searchParams.set("quantity", String(quantity));
+            const response = await fetch(url, { headers: { Accept: "application/json" } });
+            const result = await response.json();
+            if (!response.ok || !result.sufficient) {
+                insufficient.push(result.error || "الكمية المطلوبة غير متاحة في المخزن المحدد");
+                row.classList.add("is-invalid-stock-row");
+            } else {
+                row.classList.remove("is-invalid-stock-row");
+            }
+        }
+
+        stockWarning.hidden = insufficient.length === 0;
+        stockWarning.textContent = insufficient.join(" — ");
+        return insufficient.length === 0;
+    };
+
+    if (warehouseSelect) {
+        warehouseSelect.addEventListener("change", () => { checkStockAvailability(); });
+    }
 
     const updateInvoiceSummary = () => {
         const selectedProducts = [...lines.children].filter((row) =>
@@ -149,9 +298,13 @@ document.addEventListener("DOMContentLoaded", () => {
         unitSelect.addEventListener("change", () => {
             setUnitPrice(row);
             updateInvoiceSummary();
+            checkStockAvailability();
         });
         row.querySelectorAll('[name="quantities"], [name="unit_prices"], [name="discounts"], [name="taxes"]')
-            .forEach((input) => input.addEventListener("input", updateInvoiceSummary));
+            .forEach((input) => input.addEventListener("input", () => {
+                updateInvoiceSummary();
+                if (input.name === "quantities") checkStockAvailability();
+            }));
         row.querySelector(".camera-open-button").addEventListener("click", () => {
             scanTargetRow = row;
             lastSearchInput = searchInput;
@@ -187,16 +340,9 @@ document.addEventListener("DOMContentLoaded", () => {
         return row;
     };
 
-    const focusNextProductRow = (row) => {
-        const nextRow = [...lines.children].find((candidate) =>
-            candidate !== row && !candidate.querySelector(".sales-product").value
-        ) || createLine();
-        nextRow.querySelector(".sales-product-search").focus();
-    };
-
     const completeProductSelection = (row) => {
         updateInvoiceSummary();
-        focusNextProductRow(row);
+        row.querySelector('[name="quantities"]').focus();
     };
 
     const searchProducts = async (query) => {
@@ -544,10 +690,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (lastSearchInput) {
                     lastSearchInput.value = value;
                 }
+                const targetRow = scanTargetRow;
                 stopCameraStream();
                 cameraDialog.close();
-                await processBarcode(value, scanTargetRow);
-                lastSearchInput?.focus();
+                await processBarcode(value, targetRow);
+                const selectedProduct = targetRow?.querySelector(".sales-product").value;
+                if (selectedProduct) {
+                    targetRow.querySelector('[name="quantities"]').focus();
+                } else {
+                    lastSearchInput?.focus();
+                }
                 return;
             }
         }
@@ -617,6 +769,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    const salesForm = document.querySelector(".sales-form");
+    salesForm?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        checkStockAvailability().then((available) => {
+            if (!available) {
+                stockWarning.scrollIntoView({ block: "center", behavior: "smooth" });
+                return;
+            }
+            salesForm.submit();
+        });
+    });
+
     addLineButton.addEventListener("click", () => {
         createLine().querySelector(".sales-product-search").focus();
     });
@@ -624,7 +788,26 @@ document.addEventListener("DOMContentLoaded", () => {
     paidAmountInput.addEventListener("input", updateInvoiceSummary);
     invoiceDiscountInput.addEventListener("input", updateInvoiceSummary);
     invoiceTaxInput.addEventListener("input", updateInvoiceSummary);
-    createLine().querySelector(".sales-product-search").focus();
+    const initialLines = JSON.parse(lines.dataset.initialLines || "[]");
+    if (initialLines.length) {
+        for (const initialLine of initialLines) {
+            const row = createLine();
+            applyProductToRow(row, initialLine);
+            row.querySelector(".sales-unit").value = String(initialLine.unit_id);
+            setUnitPrice(row);
+            row.querySelector('[name="quantities"]').value = initialLine.quantity;
+            row.querySelector('[name="unit_prices"]').value = initialLine.unit_price;
+            row.querySelector('[name="discounts"]').value = initialLine.discount;
+            row.querySelector('[name="taxes"]').value = initialLine.tax;
+        }
+        updateInvoiceSummary();
+    } else {
+        createLine().querySelector(".sales-product-search").focus();
+    }
+    if (lines.closest(".sales-form")?.dataset.lineError === "1") {
+        lines.querySelectorAll('[name="quantities"], [name="unit_prices"], [name="unit_ids"]')
+            .forEach((input) => input.classList.add("is-invalid"));
+    }
     updateInvoiceSummary();
     closeCameraButton.addEventListener("click", closeCamera);
     cameraDialog.addEventListener("close", stopCameraStream);
