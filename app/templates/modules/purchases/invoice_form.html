@@ -91,8 +91,26 @@
     const purchaseDestination = document.getElementById("purchase-invoice-destination");
     const purchasePaymentMethod = document.getElementById("purchase-invoice-payment-method");
     const purchasePaymentHint = document.getElementById("purchase-payment-hint");
+    const purchaseInvoiceForm = document.querySelector(".purchase-invoice-form");
+    const calculatePurchaseInvoiceTotal = () => {
+        const subtotal = [...document.querySelectorAll(".purchase-line")].reduce((total, row) => {
+            const quantity = Number(row.querySelector('[name="quantities"]')?.value) || 0;
+            const unitCost = Number(row.querySelector('[name="unit_costs"]')?.value) || 0;
+            return total + (quantity * unitCost);
+        }, 0);
+        const discount = Number(document.getElementById("discount-amount")?.value) || 0;
+        const extraExpenses = Number(document.getElementById("extra-expenses")?.value) || 0;
+        const tax = Number(document.getElementById("tax-amount")?.value) || 0;
+        return Math.max(0, subtotal + extraExpenses - discount + tax);
+    };
     const updatePurchasePaymentFields = () => {
         const isCash = purchasePaymentType.value === "cash";
+        if (isCash) {
+            purchasePaidAmount.value = String(calculatePurchaseInvoiceTotal());
+            purchasePaidAmount.readOnly = true;
+        } else {
+            purchasePaidAmount.readOnly = false;
+        }
         const hasPayment = isCash || Number(purchasePaidAmount.value) > 0;
         purchasePaymentFields.forEach((field) => { field.hidden = !hasPayment; });
         purchaseDestination.required = hasPayment;
@@ -103,6 +121,7 @@
     };
     purchasePaidAmount.addEventListener("input", updatePurchasePaymentFields);
     purchasePaymentType.addEventListener("change", updatePurchasePaymentFields);
+    purchaseInvoiceForm?.addEventListener("input", updatePurchasePaymentFields);
     updatePurchasePaymentFields();
 </script>
 {% endblock %}

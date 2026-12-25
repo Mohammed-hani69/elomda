@@ -25,7 +25,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const customerIdInput = document.querySelector("#customer-id");
     const customerNameInput = document.querySelector("#customer-search-name");
     const customerResults = document.querySelector("#customer-search-results");
-    const customerSearchUrl = lines?.closest(".sales-form")?.dataset.customerSearchUrl;
+    const salesFormElement = lines?.closest(".sales-form");
+    const customerSearchUrl = salesFormElement?.dataset.customerSearchUrl;
+    const stockCheckUrl = salesFormElement?.dataset.stockCheckUrl;
 
     const clearWalkInCustomer = () => {
         if (!customerIdInput || !customerNameInput) return;
@@ -164,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const quantity = numberValue(row, '[name="quantities"]');
             if (!productId || !unitId || quantity <= 0) continue;
 
-            const url = new URL("/sales/invoices/stock-check", window.location.origin);
+            const url = new URL(stockCheckUrl || "/sales/invoices/stock-check", window.location.origin);
             url.searchParams.set("product_id", productId);
             url.searchParams.set("unit_id", unitId);
             url.searchParams.set("warehouse_id", warehouseId);
@@ -772,13 +774,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const salesForm = document.querySelector(".sales-form");
     salesForm?.addEventListener("submit", (event) => {
         event.preventDefault();
-        checkStockAvailability().then((available) => {
-            if (!available) {
-                stockWarning.scrollIntoView({ block: "center", behavior: "smooth" });
-                return;
-            }
-            salesForm.submit();
-        });
+        const submitButton = salesForm.querySelector('button[type="submit"]');
+        if (submitButton?.disabled) return;
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.setAttribute("aria-busy", "true");
+        }
+        checkStockAvailability()
+            .then((available) => {
+                if (!available) {
+                    submitButton?.removeAttribute("aria-busy");
+                    if (submitButton) submitButton.disabled = false;
+                    stockWarning.scrollIntoView({ block: "center", behavior: "smooth" });
+                    return;
+                }
+                salesForm.submit();
+            })
+            .catch(() => {
+                salesForm.submit();
+            });
     });
 
     addLineButton.addEventListener("click", () => {

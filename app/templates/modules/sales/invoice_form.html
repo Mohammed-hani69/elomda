@@ -19,7 +19,7 @@
             <div class="notice {{ category }}">{{ message }}</div>
             {% endfor %}
             <div class="notice info">{{ 'عرض السعر مستند غير ملزم ولا يخصم الكميات من المخزون.' if is_quotation|default(false) else 'عند حفظ الفاتورة لن تُخصم الكميات من المخزن. تُخصم الكميات فقط عند اعتماد الفاتورة، ويستطيع المستخدم إرجاعها بإلغاء الفاتورة المعتمدة.' }}</div>
-            <form class="panel form-panel sales-form" method="post" data-customer-search-url="{{ url_for('sales.invoice_customer_search') if not is_quotation|default(false) else '' }}" data-line-error="{{ '1' if (field_errors|default({})).get('lines') else '' }}">
+            <form class="panel form-panel sales-form" method="post" data-customer-search-url="{{ url_for('sales.invoice_customer_search') if not is_quotation|default(false) else '' }}" data-stock-check-url="{{ url_for('sales.invoice_stock_check') if not is_quotation|default(false) else '' }}" data-line-error="{{ '1' if (field_errors|default({})).get('lines') else '' }}">
                 {% if is_quotation|default(false) and return_customer_id %}<input type="hidden" name="return_customer_id" value="{{ return_customer_id }}">{% endif %}
                 <section class="form-section">
                     <h2>{{ 'بيانات عرض السعر' if is_quotation|default(false) else 'بيانات الفاتورة' }}</h2>
